@@ -242,6 +242,7 @@ def init_db():
     _tek_seferlik_dly_gecmis_fiyat_2026_11_13(conn)
     _tek_seferlik_dly_alis_2026_11_13(conn)
     _tek_seferlik_dly_alis_fiyat_duzelt_2026_11_13(conn)
+    _tek_seferlik_altin_s1_2026_11_23(conn)
     conn.commit()
 
 
@@ -5340,4 +5341,28 @@ def _tek_seferlik_dly_alis_fiyat_duzelt_2026_11_13(conn):
     for r in satirlar:
         conn.execute("UPDATE islemler SET fiyat=?, tutar=? WHERE id=?",
                      (yeni_fiyat, _islem_tutari(r["adet"], yeni_fiyat, r["alissat"], 0.0), r["id"]))
+    conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
+
+
+def _tek_seferlik_altin_s1_2026_11_23(conn):
+    """ALTIN.S1 (Midas) 1.000 adet limit alış, 23.11.2026, ₺69,14 - toplam ₺69.140,00, komisyon yok (tek seferlik)."""
+    anahtar = "altin_s1_alis_1000_2026_11_23"
+    conn.execute("CREATE TABLE IF NOT EXISTS tek_seferlik_gocler (ad TEXT PRIMARY KEY)")
+    if conn.execute("SELECT 1 FROM tek_seferlik_gocler WHERE ad=?", (anahtar,)).fetchone():
+        return
+    uids = [r["user_id"] for r in conn.execute("SELECT DISTINCT user_id FROM islemler").fetchall()]
+    if len(uids) != 1:
+        return
+    uid = uids[0]
+    son = conn.execute(
+        "SELECT hesap FROM islemler WHERE user_id=? ORDER BY id DESC LIMIT 1", (uid,)).fetchone()
+    hesap = (son["hesap"] if son else "") or ""
+    sembol, tarih, adet, fiyat, alissat = "ALTIN.S1", "2026-11-23", 1000.0, 69.14, "Alış"
+    conn.execute("""
+        INSERT INTO islemler (user_id,sembol,tur,hesap,araciKurum,alissat,adet,fiyat,tutar,tarih,komisyon)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """, (uid, sembol, "BIST", hesap, "Midas", alissat, adet, fiyat,
+          _islem_tutari(adet, fiyat, alissat, 0.0), tarih, 0.0))
+    conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                 (sembol, tarih, fiyat))
     conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
