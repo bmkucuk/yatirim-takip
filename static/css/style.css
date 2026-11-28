@@ -607,3 +607,37 @@ body.light .btn-logout { background: rgba(207,34,46,0.08); }
 
 /* ── Tarih inputları — tıklayınca takvim açılsın ── */
 input[type="date"] { cursor: pointer; }
+
+/* ── Yatırım Takip / Teknik Analiz bölüm seçici ── */
+.nav-bolum { display: flex; gap: 2px; background: var(--card2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 3px; margin: 0 1rem; flex-shrink: 0; }
+.nav-bolum a { color: var(--text2); padding: 0.3rem 0.9rem; border-radius: 999px; font-weight: 600;
+  font-size: 0.85rem; white-space: nowrap; }
+.nav-bolum a.active { background: var(--accent); color: #000; }
+.nav-bolum a:hover:not(.active) { color: var(--text); }
+
+/* ── Teknik Analiz ── */
+.ta-grup td.ta-grup-baslik { background: rgba(88,166,255,.10); color: var(--text); font-weight: 700;
+  font-size: .85rem; letter-spacing: .3px; }
+.ta-s { display: inline-block; padding: 2px 9px; border-radius: 6px; font-weight: 700; font-size: .82rem; white-space: nowrap; }
+.ta-s-AL { background: rgba(63,185,80,.18); color: var(--pos); }
+.ta-s-TUT { background: rgba(139,148,158,.18); color: var(--text); }
+.ta-s-SAT { background: rgba(248,81,73,.18); color: var(--neg); }
+.ta-kucuk { font-size: .8rem; color: var(--text2); }
+.ta-table th.sirala { cursor: pointer; user-select: none; }
+.ta-table th.sirala:after { content: ' ⇅'; opacity: .35; font-size: .75em; }
+.ta-table th.sirala.artan:after { content: ' ▲'; opacity: .9; }
+.ta-table th.sirala.azalan:after { content: ' ▼'; opacity: .9; }
+.ta-uyari { border-left: 3px solid var(--accent); padding: .6rem .9rem; background: var(--card); border-radius: 6px;
+  color: var(--text2); font-size: .85rem; margin: 1rem 0; }
+.ta-md table { border-collapse: collapse; margin: .6rem 0; width: 100%; font-size: .88rem; }
+.ta-md th, .ta-md td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: top; }
+.ta-md th { background: var(--card2); }
+.ta-md h2 { font-size: 1.05rem; margin: 1.2rem 0 .5rem; }
+.ta-md h3 { font-size: .95rem; margin: 1rem 0 .4rem; }
+.ta-kart-ust { display: flex; gap: 1rem; flex-wrap: wrap; align-items: stretch; margin-bottom: 1rem; }
+.ta-kart-ust .card { flex: 1 1 220px; margin: 0; }
+.ta-etiket { font-size: .75rem; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+.ta-buyuk { font-size: 1.25rem; font-weight: 700; }
+.ta-yukari { color: var(--pos); } .ta-asagi { color: var(--neg); }
+@media (max-width: 900px) { .nav-bolum { margin: 0 .4rem; } .nav-bolum a { padding: .25rem .6rem; font-size: .78rem; } }

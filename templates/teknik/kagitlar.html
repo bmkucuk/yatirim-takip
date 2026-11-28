@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "teknik/_sinyal.html" import pill %}
+{% block title %}Teknik Analiz — Kağıtlar{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>📈 Kağıtlar</h2>
+  <span class="header-meta">Sütun başlığına tıklayarak sıralayabilirsiniz</span>
+</div>
+{% if not gruplar %}
+<div class="card"><p style="color:var(--text2)">Henüz kağıt yok.</p></div>
+{% else %}
+<div class="card" style="padding:0;overflow-x:auto">
+<table class="data-table ta-table">
+  <thead><tr>
+    <th class="sirala">Kağıt</th><th class="sirala">Son değerlendirme</th><th class="sirala">Fiyat</th>
+    <th class="sirala">Önceki sinyal</th><th class="sirala">Son sinyal</th><th class="sirala">Uzman görüşü</th>
+    <th class="sirala">Kritik seviyeler</th><th class="sirala">Pozisyon</th><th class="sirala">2s / 4s / G</th>
+  </tr></thead>
+  {% for ad, satirlar in gruplar %}
+  <tbody>
+    <tr class="ta-grup"><td class="ta-grup-baslik" colspan="9">{{ ad }}</td></tr>
+    {% for s in satirlar %}{% set k = s.k %}
+    <tr>
+      <td><a href="{{ url_for('teknik.kagit', kod=k.kod) }}"><strong>{{ k.kod }}</strong></a>
+        {% if k.ad %}<div class="ta-kucuk">{{ k.ad }}</div>{% endif %}</td>
+      <td class="ta-kucuk" data-s="{{ k.guncelleme }}">{{ k.son_deg }}</td>
+      <td>{{ k.fiyat }}</td>
+      <td class="ta-kucuk">{{ k.onceki_sinyal }}</td>
+      <td data-s="{{ sinyal_kok(k.son_sinyal) }}">{{ pill(k.son_sinyal, sinyal_kok) }}</td>
+      <td class="ta-kucuk">{{ k.uzman }}</td>
+      <td class="ta-kucuk">{{ k.kritik }}</td>
+      <td class="ta-kucuk" data-s="{{ '%012.2f' % (s.poz|sum(attribute='mevcut_deger')) if s.poz else '' }}">
+        {% for p in s.poz %}<div>{{ p.sembol }}: {{ ('%g' % p.kalan_adet) }} ad ·
+          {% set pct = (p.kar_zarar / p.alis_maliyet * 100) if p.alis_maliyet else none %}
+          {% if pct is not none %}<span class="{{ 'pos' if pct >= 0 else 'neg' }}">{{ ('+' if pct >= 0 else '') ~ ('%.1f' % pct)|replace('.', ',') }}%</span>{% endif %}</div>
+        {% else %}—{% endfor %}</td>
+      <td class="ta-kucuk">{% if s.t %}{{ '▲' if s.t.st2 and s.t.st2 > 0 else '▼' }} {{ '▲' if s.t.st4 and s.t.st4 > 0 else '▼' }} {{ '▲' if s.t.stG and s.t.stG > 0 else '▼' }}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% endif %}
+<div class="ta-uyari">Sinyaller bilgi amaçlıdır, kesin alım-satım talimatı değildir. Göstergeler TradingView'dan normal seans verisiyle hesaplanır. Eski ayrıntılı değerlendirmeler: <a href="{{ dokuman }}" target="_blank">Grafik Değerlendirme dokümanı</a>.</div>
+{% include "teknik/_sirala.html" %}
+{% endblock %}

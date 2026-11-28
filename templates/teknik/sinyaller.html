@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "teknik/_sinyal.html" import pill, yuzde %}
+{% block title %}Sinyal geçmişi — Teknik Analiz{% endblock %}
+{% block content %}
+<div class="page-header"><h2>🧭 Sinyal geçmişi ve isabet</h2>
+  <span class="header-meta">İsabet: AL sonrası yükseliş, SAT sonrası düşüş. TUT sayılmaz.</span></div>
+<div class="ta-kart-ust">
+  {% for alan, ad in (('g1','1 gün'),('g5','5 gün'),('g10','10 gün')) %}{% set x = genel[alan] %}
+  <div class="card"><div class="ta-etiket">{{ ad }} sonra isabet</div>
+    <div class="ta-buyuk">{% if x[1] %}%{{ x[2] }}{% else %}—{% endif %}</div>
+    <div class="ta-kucuk">{{ x[0] }} / {{ x[1] }} sinyal</div></div>
+  {% endfor %}
+</div>
+<div class="section-title">Kağıt bazında isabet</div>
+<div class="card" style="padding:0;overflow-x:auto"><table class="data-table ta-table"><thead><tr>
+  <th class="sirala">Kağıt</th><th class="sirala">1 gün</th><th class="sirala">5 gün</th><th class="sirala">10 gün</th></tr></thead><tbody>
+{% for kd, x in kagit_isabet %}<tr><td><a href="{{ url_for('teknik.kagit', kod=kd) }}">{{ kd }}</a></td>
+  {% for alan in ('g1','g5','g10') %}<td data-s="{{ x[alan][2] if x[alan][2] is not none else -1 }}">{% if x[alan][1] %}%{{ x[alan][2] }} <span class="ta-kucuk">({{ x[alan][0] }}/{{ x[alan][1] }})</span>{% else %}<span class="ta-kucuk">—</span>{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div>
+<div class="section-title">Tüm sinyaller</div>
+<div class="card" style="padding:0;overflow-x:auto"><table class="data-table ta-table"><thead><tr>
+  <th class="sirala">Tarih</th><th class="sirala">Kağıt</th><th class="sirala">Sinyal</th><th class="sirala">Fiyat</th>
+  <th>Gerekçe</th><th class="sirala">Kaynak</th><th class="sirala">1 gün</th><th class="sirala">5 gün</th><th class="sirala">10 gün</th></tr></thead><tbody>
+{% for s in rows %}<tr><td class="ta-kucuk">{{ s.zaman }}</td><td><a href="{{ url_for('teknik.kagit', kod=s.kod) }}">{{ s.kod }}</a></td>
+  <td data-s="{{ sinyal_kok(s.sinyal) }}">{{ pill(s.sinyal, sinyal_kok) }}</td><td>{{ s.fiyat if s.fiyat is not none else '—' }}</td>
+  <td class="ta-kucuk">{{ s.gerekce }}</td><td class="ta-kucuk">{{ s.kaynak }}</td>
+  <td data-s="{{ s.g1 if s.g1 is not none else '' }}">{{ yuzde(s.g1) }}</td><td data-s="{{ s.g5 if s.g5 is not none else '' }}">{{ yuzde(s.g5) }}</td>
+  <td data-s="{{ s.g10 if s.g10 is not none else '' }}">{{ yuzde(s.g10) }}</td></tr>
+{% else %}<tr><td colspan="9" class="ta-kucuk">Kayıt yok.</td></tr>{% endfor %}</tbody></table></div>
+{% include "teknik/_sirala.html" %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% macro pill(metin, sinyal_kok) -%}
+{%- set k = sinyal_kok(metin) -%}
+{%- if metin -%}<span class="ta-s ta-s-{{ k }}">{{ metin }}</span>{%- else -%}<span class="ta-kucuk">—</span>{%- endif -%}
+{%- endmacro %}
+{% macro yuzde(v) -%}
+{%- if v is none -%}<span class="ta-kucuk">—</span>{%- else -%}<span class="{{ 'pos' if v > 0 else ('neg' if v < 0 else '') }}">{{ ('+' if v > 0 else '') ~ ('%.2f' % v)|replace('.', ',') }}%</span>{%- endif -%}
+{%- endmacro %}
+{% macro yon(v) -%}
+{%- if v is none -%}—{%- elif v > 0 -%}<span class="ta-yukari">▲ yukarı</span>{%- else -%}<span class="ta-asagi">▼ aşağı</span>{%- endif -%}
+{%- endmacro %}

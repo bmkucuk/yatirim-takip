@@ -1,0 +1,343 @@
+# -*- coding: utf-8 -*-
+"""Teknik Analiz sekmesi.
+
+Sinyaller Claude tarafından üretilir (elle değerlendirme + zamanlanmış taramalar)
+ve /teknik/api/* uçlarıyla buraya yazılır. Bu modül hesap yapmaz; kaydeder,
+gösterir ve sinyal sonrası 1/5/10 işlem günü getirisini otomatik doldurur.
+"""
+import os, json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from flask import Blueprint, render_template, request, jsonify, abort, session
+
+try:
+    import markdown as _md
+except ImportError:  # paket yoksa düz metin
+    _md = None
+
+TR = ZoneInfo("Europe/Istanbul")
+DOKUMAN_URL = "https://claude.ai/artifact/DM8sYyciDUm53wyunpfKMh"
+GRUPLAR = [("TR", "Türkiye"), ("ABD", "ABD pozisyonlar"), ("TAKIP", "Takipte, pozisyonda değil")]
+SINYALLER = ("AL", "TUT", "SAT")
+
+bp = Blueprint("teknik", __name__, url_prefix="/teknik")
+_ctx = {}
+
+
+def simdi():
+    return datetime.now(TR).strftime("%Y-%m-%d %H:%M")
+
+
+def api_key_ok():
+    beklenen = os.environ.get("TEKNIK_API_KEY") or os.environ.get("CRON_KEY", "")
+    gelen = request.headers.get("X-API-Key") or request.args.get("key", "")
+    return bool(beklenen) and gelen == beklenen
+
+
+def md(metin):
+    if not metin:
+        return ""
+    if _md:
+        return _md.markdown(metin, extensions=["tables", "sane_lists", "nl2br"])
+    from markupsafe import escape
+    return str(escape(metin)).replace("\n", "<br>")
+
+
+def sinyal_kok(s):
+    """'🟡 TUT (SAT'a yakın)' → 'TUT'"""
+    s = (s or "").upper()
+    for k in SINYALLER:
+        if k in s:
+            return k
+    return ""
+
+
+def tablolari_kur(conn):
+    conn.executescript("""
+    CREATE TABLE IF NOT EXISTS ta_kagit (
+        kod TEXT PRIMARY KEY, ad TEXT, tv TEXT, grup TEXT DEFAULT 'TAKIP', sira INTEGER DEFAULT 0,
+        poz_semboller TEXT DEFAULT '', fiyat TEXT DEFAULT '', son_sinyal TEXT DEFAULT '',
+        onceki_sinyal TEXT DEFAULT '', son_deg TEXT DEFAULT '', kritik TEXT DEFAULT '',
+        uzman TEXT DEFAULT '', guncelleme TEXT DEFAULT '');
+    CREATE TABLE IF NOT EXISTS ta_sinyal (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, kod TEXT, zaman TEXT, sinyal TEXT, onceki TEXT,
+        fiyat REAL, gerekce TEXT, kaynak TEXT DEFAULT 'otomatik', g1 REAL, g5 REAL, g10 REAL);
+    CREATE TABLE IF NOT EXISTS ta_degerlendirme (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, kod TEXT, zaman TEXT, baslik TEXT, metin TEXT, sinyal TEXT);
+    CREATE TABLE IF NOT EXISTS ta_uzman (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, tarih TEXT, baslik TEXT, link TEXT, ozet TEXT);
+    CREATE TABLE IF NOT EXISTS ta_tarama (
+        kod TEXT PRIMARY KEY, fiyat REAL, st2 INTEGER, st2_cizgi REAL, st4 INTEGER, st4_cizgi REAL,
+        stG INTEGER, wt1 REAL, wt2 REAL, ema200 REAL, bulut_ust REAL, hacim_oran REAL, zaman TEXT);
+    CREATE TABLE IF NOT EXISTS ta_fiyat (kod TEXT, tarih TEXT, fiyat REAL, PRIMARY KEY (kod, tarih));
+    CREATE TABLE IF NOT EXISTS ta_metin (anahtar TEXT PRIMARY KEY, baslik TEXT, metin TEXT, zaman TEXT);
+    """)
+
+
+# ---------------- getiri / isabet ----------------
+def getirileri_doldur(conn, kod):
+    """Sinyal fiyatından sonraki 1., 5. ve 10. işlem günü kapanışına göre % değişim."""
+    gunler = [r["tarih"] for r in conn.execute(
+        "SELECT tarih FROM ta_fiyat WHERE kod=? ORDER BY tarih", (kod,)).fetchall()]
+    if not gunler:
+        return
+    fiyatlar = {r["tarih"]: r["fiyat"] for r in conn.execute(
+        "SELECT tarih, fiyat FROM ta_fiyat WHERE kod=?", (kod,)).fetchall()}
+    for s in conn.execute("SELECT * FROM ta_sinyal WHERE kod=? AND (g1 IS NULL OR g5 IS NULL OR g10 IS NULL)"
+                          " AND fiyat IS NOT NULL", (kod,)).fetchall():
+        sonra = [g for g in gunler if g > s["zaman"][:10]]
+        guncel = {}
+        for n, alan in ((1, "g1"), (5, "g5"), (10, "g10")):
+            if s[alan] is None and len(sonra) >= n:
+                guncel[alan] = round((fiyatlar[sonra[n - 1]] / s["fiyat"] - 1) * 100, 2)
+        if guncel:
+            conn.execute(f"UPDATE ta_sinyal SET {', '.join(k + '=?' for k in guncel)} WHERE id=?",
+                         (*guncel.values(), s["id"]))
+
+
+def isabet_ozeti(satirlar):
+    """AL sonrası yükseliş / SAT sonrası düşüş = isabet. TUT sayılmaz."""
+    sonuc = {}
+    for alan in ("g1", "g5", "g10"):
+        top = dog = 0
+        for r in satirlar:
+            k, v = sinyal_kok(r["sinyal"]), r[alan]
+            if v is None or k not in ("AL", "SAT"):
+                continue
+            top += 1
+            dog += 1 if (k == "AL" and v > 0) or (k == "SAT" and v < 0) else 0
+        sonuc[alan] = (dog, top, round(dog / top * 100) if top else None)
+    return sonuc
+
+
+# ---------------- pozisyon eşlemesi ----------------
+def pozisyon_haritasi(user_id):
+    try:
+        portfoy = _ctx["hesapla_portfoy"](user_id)
+    except Exception:
+        return {}
+    return {p["sembol"].upper(): p for p in portfoy}
+
+
+def kagit_pozisyonlari(k, harita):
+    out = []
+    for s in [x.strip().upper() for x in (k["poz_semboller"] or "").split(",") if x.strip()]:
+        if s in harita:
+            out.append(harita[s])
+    return out
+
+
+# ---------------- sayfalar ----------------
+@bp.route("/")
+def kagitlar():
+    with _ctx["get_db"]() as conn:
+        rows = conn.execute("SELECT * FROM ta_kagit ORDER BY sira, kod").fetchall()
+        tarama = {r["kod"]: r for r in conn.execute("SELECT * FROM ta_tarama").fetchall()}
+    harita = pozisyon_haritasi(session["user_id"])
+    gruplar = []
+    for g, ad in GRUPLAR:
+        satirlar = [{"k": r, "poz": kagit_pozisyonlari(r, harita), "t": tarama.get(r["kod"])}
+                    for r in rows if r["grup"] == g]
+        if satirlar:
+            gruplar.append((ad, satirlar))
+    return render_template("teknik/kagitlar.html", gruplar=gruplar, sinyal_kok=sinyal_kok,
+                           dokuman=DOKUMAN_URL)
+
+
+@bp.route("/k/<kod>")
+def kagit(kod):
+    kod = kod.upper()
+    with _ctx["get_db"]() as conn:
+        k = conn.execute("SELECT * FROM ta_kagit WHERE kod=?", (kod,)).fetchone()
+        if not k:
+            abort(404)
+        degs = conn.execute("SELECT * FROM ta_degerlendirme WHERE kod=? ORDER BY zaman DESC, id DESC",
+                            (kod,)).fetchall()
+        sinyaller = conn.execute("SELECT * FROM ta_sinyal WHERE kod=? ORDER BY zaman DESC, id DESC",
+                                 (kod,)).fetchall()
+        t = conn.execute("SELECT * FROM ta_tarama WHERE kod=?", (kod,)).fetchone()
+    poz = kagit_pozisyonlari(k, pozisyon_haritasi(session["user_id"]))
+    return render_template("teknik/kagit.html", k=k, degs=degs, sinyaller=sinyaller, t=t, poz=poz,
+                           md=md, sinyal_kok=sinyal_kok, isabet=isabet_ozeti(sinyaller),
+                           dokuman=DOKUMAN_URL)
+
+
+@bp.route("/sinyaller")
+def sinyaller():
+    with _ctx["get_db"]() as conn:
+        rows = conn.execute("SELECT * FROM ta_sinyal ORDER BY zaman DESC, id DESC").fetchall()
+    kodlar = sorted({r["kod"] for r in rows})
+    kagit_isabet = [(kd, isabet_ozeti([r for r in rows if r["kod"] == kd])) for kd in kodlar]
+    return render_template("teknik/sinyaller.html", rows=rows, genel=isabet_ozeti(rows),
+                           kagit_isabet=kagit_isabet, sinyal_kok=sinyal_kok)
+
+
+@bp.route("/uzman")
+def uzman():
+    with _ctx["get_db"]() as conn:
+        rows = conn.execute("SELECT * FROM ta_uzman ORDER BY tarih DESC, id DESC").fetchall()
+    return render_template("teknik/uzman.html", rows=rows, md=md)
+
+
+@bp.route("/sayfa/<anahtar>")
+def metin_sayfasi(anahtar):
+    with _ctx["get_db"]() as conn:
+        r = conn.execute("SELECT * FROM ta_metin WHERE anahtar=?", (anahtar,)).fetchone()
+    if not r:
+        abort(404)
+    return render_template("teknik/metin.html", r=r, md=md)
+
+
+@bp.route("/tarama")
+def tarama():
+    with _ctx["get_db"]() as conn:
+        rows = conn.execute("SELECT t.*, k.sira, k.ad FROM ta_tarama t LEFT JOIN ta_kagit k ON k.kod=t.kod"
+                            " ORDER BY k.sira, t.kod").fetchall()
+    return render_template("teknik/tarama.html", rows=rows)
+
+
+# ---------------- API (Claude yazar) ----------------
+def _api():
+    if not api_key_ok():
+        abort(403)
+    return request.get_json(force=True, silent=True) or {}
+
+
+KAGIT_ALANLARI = ("ad", "tv", "grup", "sira", "poz_semboller", "fiyat", "son_sinyal", "onceki_sinyal",
+                  "son_deg", "kritik", "uzman")
+
+
+def kagit_yaz(conn, kod, veri):
+    kod = kod.upper()
+    if not conn.execute("SELECT 1 FROM ta_kagit WHERE kod=?", (kod,)).fetchone():
+        conn.execute("INSERT INTO ta_kagit (kod) VALUES (?)", (kod,))
+    alanlar = {k: veri[k] for k in KAGIT_ALANLARI if k in veri}
+    alanlar["guncelleme"] = simdi()
+    conn.execute(f"UPDATE ta_kagit SET {', '.join(k + '=?' for k in alanlar)} WHERE kod=?",
+                 (*alanlar.values(), kod))
+
+
+@bp.route("/api/kagit/<kod>", methods=["POST"])
+def api_kagit(kod):
+    veri = _api()
+    with _ctx["get_db"]() as conn:
+        kagit_yaz(conn, kod, veri)
+    return jsonify(ok=True)
+
+
+@bp.route("/api/kagit/<kod>/sil", methods=["POST"])
+def api_kagit_sil(kod):
+    _api()
+    with _ctx["get_db"]() as conn:
+        conn.execute("DELETE FROM ta_kagit WHERE kod=?", (kod.upper(),))
+    return jsonify(ok=True)
+
+
+@bp.route("/api/sinyal", methods=["POST"])
+def api_sinyal():
+    """Yeni sinyal: geçmişe yazar, kağıdın Önceki/Son sinyalini günceller.
+    {kod, sinyal, fiyat, gerekce, zaman?, kaynak?, kritik?, son_deg?, fiyat_metin?, guncelle_kagit?}"""
+    v = _api()
+    kod = v["kod"].upper()
+    zaman = v.get("zaman") or simdi()
+    with _ctx["get_db"]() as conn:
+        k = conn.execute("SELECT * FROM ta_kagit WHERE kod=?", (kod,)).fetchone()
+        eski = k["son_sinyal"] if k else ""
+        conn.execute("INSERT INTO ta_sinyal (kod, zaman, sinyal, onceki, fiyat, gerekce, kaynak)"
+                     " VALUES (?,?,?,?,?,?,?)",
+                     (kod, zaman, v["sinyal"], eski, v.get("fiyat"), v.get("gerekce", ""),
+                      v.get("kaynak", "otomatik")))
+        if v.get("guncelle_kagit", True):
+            yeni = {"son_sinyal": v["sinyal"]}
+            if eski and sinyal_kok(eski) != sinyal_kok(v["sinyal"]):
+                yeni["onceki_sinyal"] = f"{eski} → {v['sinyal']} ({zaman[8:10]}.{zaman[5:7]} {zaman[11:16]})"
+            for a in ("kritik", "son_deg"):
+                if v.get(a):
+                    yeni[a] = v[a]
+            if v.get("fiyat_metin"):
+                yeni["fiyat"] = v["fiyat_metin"]
+            kagit_yaz(conn, kod, yeni)
+    return jsonify(ok=True)
+
+
+@bp.route("/api/degerlendirme", methods=["POST"])
+def api_degerlendirme():
+    """{kod, baslik, metin (markdown), sinyal?, zaman?}"""
+    v = _api()
+    with _ctx["get_db"]() as conn:
+        conn.execute("INSERT INTO ta_degerlendirme (kod, zaman, baslik, metin, sinyal) VALUES (?,?,?,?,?)",
+                     (v["kod"].upper(), v.get("zaman") or simdi(), v.get("baslik", ""), v.get("metin", ""),
+                      v.get("sinyal", "")))
+    return jsonify(ok=True)
+
+
+@bp.route("/api/uzman", methods=["POST"])
+def api_uzman():
+    """{tarih, baslik, link?, ozet (markdown)}"""
+    v = _api()
+    with _ctx["get_db"]() as conn:
+        conn.execute("INSERT INTO ta_uzman (tarih, baslik, link, ozet) VALUES (?,?,?,?)",
+                     (v.get("tarih") or simdi()[:10], v.get("baslik", ""), v.get("link", ""), v.get("ozet", "")))
+    return jsonify(ok=True)
+
+
+@bp.route("/api/tarama", methods=["POST"])
+def api_tarama():
+    """[{kod, fiyat, st2, st2_cizgi, st4, st4_cizgi, stG, wt1, wt2, ema200, bulut_ust, hacim_oran}]
+    Önceki durumu döndürür; günlük kapanış fiyatını saklar ve sinyal getirilerini doldurur."""
+    liste = _api()
+    if isinstance(liste, dict):
+        liste = liste.get("liste", [])
+    alanlar = ("fiyat", "st2", "st2_cizgi", "st4", "st4_cizgi", "stG", "wt1", "wt2", "ema200",
+               "bulut_ust", "hacim_oran")
+    zaman = simdi()
+    onceki = {}
+    with _ctx["get_db"]() as conn:
+        for v in liste:
+            kod = v["kod"].upper()
+            r = conn.execute("SELECT * FROM ta_tarama WHERE kod=?", (kod,)).fetchone()
+            onceki[kod] = dict(r) if r else None
+            deg = [v.get(a) for a in alanlar]
+            conn.execute(f"INSERT OR REPLACE INTO ta_tarama (kod, {', '.join(alanlar)}, zaman)"
+                         f" VALUES (?, {', '.join('?' for _ in alanlar)}, ?)", (kod, *deg, zaman))
+            if v.get("fiyat") is not None:
+                conn.execute("INSERT OR REPLACE INTO ta_fiyat (kod, tarih, fiyat) VALUES (?,?,?)",
+                             (kod, v.get("tarih") or zaman[:10], v["fiyat"]))
+            getirileri_doldur(conn, kod)
+    return jsonify(ok=True, onceki=onceki)
+
+
+@bp.route("/api/metin/<anahtar>", methods=["POST"])
+def api_metin(anahtar):
+    """{baslik, metin (markdown)} — ör. 'gecmis-test'"""
+    v = _api()
+    with _ctx["get_db"]() as conn:
+        conn.execute("INSERT OR REPLACE INTO ta_metin (anahtar, baslik, metin, zaman) VALUES (?,?,?,?)",
+                     (anahtar, v.get("baslik", anahtar), v.get("metin", ""), simdi()))
+    return jsonify(ok=True)
+
+
+@bp.route("/api/durum")
+def api_durum():
+    if not api_key_ok():
+        abort(403)
+    with _ctx["get_db"]() as conn:
+        k = [dict(r) for r in conn.execute("SELECT * FROM ta_kagit ORDER BY sira").fetchall()]
+        t = [dict(r) for r in conn.execute("SELECT * FROM ta_tarama").fetchall()]
+    return jsonify(kagitlar=k, tarama=t)
+
+
+def kur(app, get_db, login_required, hesapla_portfoy):
+    _ctx.update(get_db=get_db, hesapla_portfoy=hesapla_portfoy)
+
+    # API uçları anahtarla, sayfalar oturumla korunur
+    @bp.before_request
+    def _koru():
+        if request.endpoint and ".api_" not in request.endpoint:
+            if "user_id" not in session:
+                from flask import redirect, url_for
+                return redirect(url_for("login"))
+
+    with get_db() as conn:
+        tablolari_kur(conn)
+    app.register_blueprint(bp)

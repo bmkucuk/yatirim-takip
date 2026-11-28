@@ -5366,3 +5366,8 @@ def _tek_seferlik_altin_s1_2026_11_23(conn):
     conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
                  (sembol, tarih, fiyat))
     conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
+
+
+# ── Teknik Analiz sekmesi (teknik.py) ──
+import teknik
+teknik.kur(app, get_db, login_required, hesapla_portfoy)

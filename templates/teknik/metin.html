@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ r.baslik }} — Teknik Analiz{% endblock %}
+{% block content %}
+<div class="page-header"><h2>{{ r.baslik }}</h2><span class="header-meta">Güncelleme: {{ r.zaman }}</span></div>
+<div class="card ta-md">{{ md(r.metin)|safe }}</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "teknik/_sinyal.html" import pill, yuzde, yon %}
+{% block title %}{{ k.kod }} — Teknik Analiz{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>{{ k.kod }} {% if k.ad %}<span class="ta-kucuk" style="font-weight:400">{{ k.ad }}</span>{% endif %}</h2>
+  <span class="header-meta"><a href="{{ url_for('teknik.kagitlar') }}">← Kağıtlar</a></span>
+</div>
+<div class="ta-kart-ust">
+  <div class="card"><div class="ta-etiket">Son sinyal</div><div class="ta-buyuk">{{ pill(k.son_sinyal, sinyal_kok) }}</div>
+    <div class="ta-kucuk" style="margin-top:6px">{{ k.onceki_sinyal }}</div></div>
+  <div class="card"><div class="ta-etiket">Fiyat</div><div class="ta-buyuk">{{ k.fiyat or '—' }}</div>
+    <div class="ta-kucuk" style="margin-top:6px">{{ k.son_deg }}</div></div>
+  <div class="card"><div class="ta-etiket">Kritik seviyeler</div><div>{{ k.kritik or '—' }}</div></div>
+  <div class="card"><div class="ta-etiket">Uzman görüşü</div><div class="ta-kucuk">{{ k.uzman or '—' }}</div></div>
+  {% if poz %}<div class="card"><div class="ta-etiket">Pozisyon</div>
+    {% for p in poz %}<div>{{ p.sembol }}: {{ '%g' % p.kalan_adet }} adet</div>
+    <div class="ta-kucuk">Maliyet {{ '%.2f' % (p.alis_maliyet / p.kalan_adet) }} · Değer {{ '%.2f' % p.mevcut_deger }}
+      {% set pct = (p.kar_zarar / p.alis_maliyet * 100) if p.alis_maliyet else none %}
+      {% if pct is not none %}· <span class="{{ 'pos' if pct >= 0 else 'neg' }}">{{ ('+' if pct >= 0 else '') ~ ('%.1f' % pct) }}%</span>{% endif %}</div>{% endfor %}</div>{% endif %}
+  {% if t %}<div class="card"><div class="ta-etiket">Son tarama ({{ t.zaman }})</div>
+    <div class="ta-kucuk">2s ST: {{ yon(t.st2) }} {{ t.st2_cizgi|round(2) if t.st2_cizgi is not none }}<br>
+    4s ST: {{ yon(t.st4) }} {{ t.st4_cizgi|round(2) if t.st4_cizgi is not none }}<br>Günlük ST: {{ yon(t.stG) }}</div></div>{% endif %}
+</div>
+
+<div class="section-title">Değerlendirmeler</div>
+{% for d in degs %}
+<div class="card ta-md">
+  <div class="ta-etiket">{{ d.zaman }}{% if d.sinyal %} · {{ pill(d.sinyal, sinyal_kok) }}{% endif %}</div>
+  {% if d.baslik %}<h3 style="margin-top:.3rem">{{ d.baslik }}</h3>{% endif %}
+  {{ md(d.metin)|safe }}
+</div>
+{% else %}
+<div class="card"><p class="ta-kucuk">Bu kağıt için panelde henüz değerlendirme yok. Önceki değerlendirmeler <a href="{{ dokuman }}" target="_blank">Grafik Değerlendirme dokümanında</a>.</p></div>
+{% endfor %}
+
+<div class="section-title">Sinyal geçmişi
+  {% if isabet.g5[1] %}<span class="ta-kucuk" style="text-transform:none;font-weight:400"> — 5 gün isabeti: %{{ isabet.g5[2] }} ({{ isabet.g5[0] }}/{{ isabet.g5[1] }})</span>{% endif %}</div>
+<div class="card" style="padding:0;overflow-x:auto">
+<table class="data-table ta-table"><thead><tr>
+  <th class="sirala">Tarih</th><th class="sirala">Sinyal</th><th class="sirala">Fiyat</th><th>Gerekçe</th>
+  <th class="sirala">1 gün</th><th class="sirala">5 gün</th><th class="sirala">10 gün</th></tr></thead>
+<tbody>{% for s in sinyaller %}
+<tr><td class="ta-kucuk">{{ s.zaman }}</td><td data-s="{{ sinyal_kok(s.sinyal) }}">{{ pill(s.sinyal, sinyal_kok) }}</td>
+  <td>{{ s.fiyat if s.fiyat is not none else '—' }}</td><td class="ta-kucuk">{{ s.gerekce }}</td>
+  <td data-s="{{ s.g1 if s.g1 is not none else '' }}">{{ yuzde(s.g1) }}</td>
+  <td data-s="{{ s.g5 if s.g5 is not none else '' }}">{{ yuzde(s.g5) }}</td>
+  <td data-s="{{ s.g10 if s.g10 is not none else '' }}">{{ yuzde(s.g10) }}</td></tr>
+{% else %}<tr><td colspan="7" class="ta-kucuk">Kayıt yok.</td></tr>{% endfor %}</tbody></table></div>
+<div class="ta-uyari">Sinyaller bilgi amaçlıdır, kesin alım-satım talimatı değildir.</div>
+{% include "teknik/_sirala.html" %}
+{% endblock %}

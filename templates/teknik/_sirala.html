@@ -1,0 +1,26 @@
+<script>
+// Sütun başlığına tıklayınca sırala (her tbody kendi içinde; grup başlık satırı yerinde kalır)
+document.querySelectorAll('table.ta-table').forEach(function(tablo){
+  tablo.querySelectorAll('th.sirala').forEach(function(th, _){
+    th.addEventListener('click', function(){
+      var idx = Array.prototype.indexOf.call(th.parentNode.children, th);
+      var artan = !th.classList.contains('artan');
+      tablo.querySelectorAll('th.sirala').forEach(function(x){ x.classList.remove('artan','azalan'); });
+      th.classList.add(artan ? 'artan' : 'azalan');
+      tablo.querySelectorAll('tbody').forEach(function(tb){
+        var satirlar = Array.prototype.filter.call(tb.rows, function(r){ return !r.classList.contains('ta-grup'); });
+        satirlar.sort(function(a, b){
+          var x = (a.cells[idx].dataset.s !== undefined ? a.cells[idx].dataset.s : a.cells[idx].innerText).trim();
+          var y = (b.cells[idx].dataset.s !== undefined ? b.cells[idx].dataset.s : b.cells[idx].innerText).trim();
+          var nx = parseFloat(x.replace(/\./g,'').replace(',','.').replace(/[^0-9.\-]/g,''));
+          var ny = parseFloat(y.replace(/\./g,'').replace(',','.').replace(/[^0-9.\-]/g,''));
+          var c = (!isNaN(nx) && !isNaN(ny) && /^[\-+%$₺0-9.,\s]+$/.test(x) && /^[\-+%$₺0-9.,\s]+$/.test(y))
+                  ? nx - ny : x.localeCompare(y, 'tr');
+          return artan ? c : -c;
+        });
+        satirlar.forEach(function(r){ tb.appendChild(r); });
+      });
+    });
+  });
+});
+</script>

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Uzman görüşleri — Teknik Analiz{% endblock %}
+{% block content %}
+<div class="page-header"><h2>🎙️ Uzman görüşleri</h2><span class="header-meta">Tunç Şatıroğlu yorum özetleri · en yeni üstte</span></div>
+{% for r in rows %}
+<div class="card ta-md">
+  <div class="ta-etiket">{{ r.tarih }}{% if r.link %} · <a href="{{ r.link }}" target="_blank">videoyu aç</a>{% endif %}</div>
+  <h3 style="margin-top:.3rem">{{ r.baslik }}</h3>
+  {{ md(r.ozet)|safe }}
+</div>
+{% else %}<div class="card"><p class="ta-kucuk">Henüz kayıt yok.</p></div>{% endfor %}
+{% endblock %}

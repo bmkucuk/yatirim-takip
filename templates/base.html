@@ -96,6 +96,22 @@
     <text x="100" y="112" text-anchor="middle" font-family="Archivo Black, sans-serif" font-weight="400" font-size="31" letter-spacing="-1" fill="#FBBF24">BMK</text>
   </svg>
 </span> Yatırım Takip</div>
+  <div class="nav-bolum">
+    <a href="{{ url_for('dashboard') }}" class="{% if request.blueprint != 'teknik' %}active{% endif %}">Yatırım Takip</a>
+    <a href="{{ url_for('teknik.kagitlar') }}" class="{% if request.blueprint == 'teknik' %}active{% endif %}">Teknik Analiz</a>
+  </div>
+  {% if request.blueprint == 'teknik' %}
+  <div class="nav-links">
+    <a href="{{ url_for('teknik.kagitlar') }}" class="{% if request.endpoint in ('teknik.kagitlar','teknik.kagit') %}active{% endif %}">Kağıtlar</a>
+    <a href="{{ url_for('teknik.sinyaller') }}" class="{% if request.endpoint=='teknik.sinyaller' %}active{% endif %}">Sinyal geçmişi</a>
+    <a href="{{ url_for('teknik.uzman') }}" class="{% if request.endpoint=='teknik.uzman' %}active{% endif %}">Uzman görüşleri</a>
+    <a href="{{ url_for('teknik.metin_sayfasi', anahtar='gecmis-test') }}" class="{% if request.endpoint=='teknik.metin_sayfasi' %}active{% endif %}">Geçmiş test</a>
+    <a href="{{ url_for('teknik.tarama') }}" class="{% if request.endpoint=='teknik.tarama' %}active{% endif %}">Tarama durumu</a>
+    <span class="nav-user">👤 {{ session.username }}</span>
+    <button class="theme-toggle" id="themeToggle" title="Tema değiştir">🌙</button>
+    <a href="{{ url_for('logout') }}" class="btn-logout">Çıkış</a>
+  </div>
+  {% else %}
   <div class="nav-links">
     <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint=='dashboard' %}active{% endif %}">Dashboard</a>
     <a href="{{ url_for('piyasalar') }}" class="{% if request.endpoint=='piyasalar' %}active{% endif %}">Piyasalar</a>
@@ -108,6 +124,7 @@
     <button class="theme-toggle" id="themeToggle" title="Tema değiştir">🌙</button>
     <a href="{{ url_for('logout') }}" class="btn-logout">Çıkış</a>
   </div>
+  {% endif %}
 </nav>
 {% endif %}
 

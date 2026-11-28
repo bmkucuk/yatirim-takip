@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "teknik/_sinyal.html" import yon %}
+{% block title %}Tarama durumu — Teknik Analiz{% endblock %}
+{% block content %}
+<div class="page-header"><h2>🛰️ Tarama durumu</h2><span class="header-meta">Otomatik taramanın son gördüğü değerler</span></div>
+<div class="card" style="padding:0;overflow-x:auto"><table class="data-table ta-table"><thead><tr>
+  <th class="sirala">Kağıt</th><th class="sirala">Fiyat (2s)</th><th class="sirala">2s ST</th><th class="sirala">2s çizgi</th>
+  <th class="sirala">4s ST</th><th class="sirala">4s çizgi</th><th class="sirala">Günlük ST</th><th class="sirala">WaveTrend</th>
+  <th class="sirala">Hacim oranı</th><th class="sirala">Son kontrol</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="{{ url_for('teknik.kagit', kod=r.kod) }}">{{ r.kod }}</a></td>
+  <td>{{ r.fiyat|round(2) if r.fiyat is not none else '—' }}</td><td data-s="{{ r.st2 }}">{{ yon(r.st2) }}</td>
+  <td>{{ r.st2_cizgi|round(2) if r.st2_cizgi is not none else '—' }}</td><td data-s="{{ r.st4 }}">{{ yon(r.st4) }}</td>
+  <td>{{ r.st4_cizgi|round(2) if r.st4_cizgi is not none else '—' }}</td><td data-s="{{ r.stG }}">{{ yon(r.stG) }}</td>
+  <td class="ta-kucuk">{% if r.wt1 is not none %}{{ r.wt1|round(1) }} / {{ r.wt2|round(1) }} {{ '↑' if r.wt1 > r.wt2 else '↓' }}{% else %}—{% endif %}</td>
+  <td>{{ r.hacim_oran|round(2) if r.hacim_oran is not none else '—' }}</td><td class="ta-kucuk">{{ r.zaman }}</td></tr>
+{% else %}<tr><td colspan="10" class="ta-kucuk">Henüz tarama yok.</td></tr>{% endfor %}</tbody></table></div>
+{% include "teknik/_sirala.html" %}
+{% endblock %}
