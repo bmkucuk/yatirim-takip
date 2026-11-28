@@ -23,12 +23,12 @@
     <tr>
       <td><a href="{{ url_for('teknik.kagit', kod=k.kod) }}"><strong>{{ k.kod }}</strong></a>
         {% if k.ad %}<div class="ta-kucuk">{{ k.ad }}</div>{% endif %}</td>
-      <td class="ta-kucuk" data-s="{{ k.guncelleme }}">{{ k.son_deg }}</td>
+      <td class="ta-kucuk ta-sar" style="min-width:130px" data-s="{{ k.guncelleme }}">{{ k.son_deg }}</td>
       <td>{{ k.fiyat }}</td>
       <td class="ta-kucuk">{{ k.onceki_sinyal }}</td>
       <td data-s="{{ sinyal_kok(k.son_sinyal) }}">{{ pill(k.son_sinyal, sinyal_kok) }}</td>
-      <td class="ta-kucuk">{{ k.uzman }}</td>
-      <td class="ta-kucuk">{{ k.kritik }}</td>
+      <td class="ta-kucuk ta-sar" style="min-width:220px">{{ k.uzman }}</td>
+      <td class="ta-kucuk ta-sar" style="min-width:200px">{{ k.kritik }}</td>
       <td class="ta-kucuk" data-s="{{ '%012.2f' % (s.poz|sum(attribute='mevcut_deger')) if s.poz else '' }}">
         {% for p in s.poz %}<div>{{ p.sembol }}: {{ ('%g' % p.kalan_adet) }} ad ·
           {% set pct = (p.kar_zarar / p.alis_maliyet * 100) if p.alis_maliyet else none %}

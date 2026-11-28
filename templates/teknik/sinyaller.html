@@ -23,7 +23,7 @@
   <th>Gerekçe</th><th class="sirala">Kaynak</th><th class="sirala">1 gün</th><th class="sirala">5 gün</th><th class="sirala">10 gün</th></tr></thead><tbody>
 {% for s in rows %}<tr><td class="ta-kucuk">{{ s.zaman }}</td><td><a href="{{ url_for('teknik.kagit', kod=s.kod) }}">{{ s.kod }}</a></td>
   <td data-s="{{ sinyal_kok(s.sinyal) }}">{{ pill(s.sinyal, sinyal_kok) }}</td><td>{{ s.fiyat if s.fiyat is not none else '—' }}</td>
-  <td class="ta-kucuk">{{ s.gerekce }}</td><td class="ta-kucuk">{{ s.kaynak }}</td>
+  <td class="ta-kucuk ta-sar" style="min-width:220px">{{ s.gerekce }}</td><td class="ta-kucuk">{{ s.kaynak }}</td>
   <td data-s="{{ s.g1 if s.g1 is not none else '' }}">{{ yuzde(s.g1) }}</td><td data-s="{{ s.g5 if s.g5 is not none else '' }}">{{ yuzde(s.g5) }}</td>
   <td data-s="{{ s.g10 if s.g10 is not none else '' }}">{{ yuzde(s.g10) }}</td></tr>
 {% else %}<tr><td colspan="9" class="ta-kucuk">Kayıt yok.</td></tr>{% endfor %}</tbody></table></div>

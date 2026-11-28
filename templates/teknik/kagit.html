@@ -42,7 +42,7 @@
   <th class="sirala">1 gün</th><th class="sirala">5 gün</th><th class="sirala">10 gün</th></tr></thead>
 <tbody>{% for s in sinyaller %}
 <tr><td class="ta-kucuk">{{ s.zaman }}</td><td data-s="{{ sinyal_kok(s.sinyal) }}">{{ pill(s.sinyal, sinyal_kok) }}</td>
-  <td>{{ s.fiyat if s.fiyat is not none else '—' }}</td><td class="ta-kucuk">{{ s.gerekce }}</td>
+  <td>{{ s.fiyat if s.fiyat is not none else '—' }}</td><td class="ta-kucuk ta-sar" style="min-width:220px">{{ s.gerekce }}</td>
   <td data-s="{{ s.g1 if s.g1 is not none else '' }}">{{ yuzde(s.g1) }}</td>
   <td data-s="{{ s.g5 if s.g5 is not none else '' }}">{{ yuzde(s.g5) }}</td>
   <td data-s="{{ s.g10 if s.g10 is not none else '' }}">{{ yuzde(s.g10) }}</td></tr>
