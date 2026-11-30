@@ -36,7 +36,7 @@
           {% set pct = (p.kar_zarar / p.alis_maliyet * 100) if p.alis_maliyet else none %}
           {% if pct is not none %}<span class="{{ 'pos' if pct >= 0 else 'neg' }}">{{ ('+' if pct >= 0 else '') ~ ('%.1f' % pct)|replace('.', ',') }}%</span>{% endif %}</div>
         {% else %}—{% endfor %}</td>
-      <td class="ta-kucuk">{% if s.t %}{{ '▲' if s.t.st2 and s.t.st2 > 0 else '▼' }} {{ '▲' if s.t.st4 and s.t.st4 > 0 else '▼' }} {{ '▲' if s.t.stG and s.t.stG > 0 else '▼' }}{% else %}—{% endif %}</td>
+      <td class="ta-kucuk">{% if s.t %}{% for v in [s.t.st2, s.t.st4, s.t.stG] %}{% if v is none %}<span class="ta-ok">–</span>{% elif v > 0 %}<span class="ta-ok ta-yukari">▲</span>{% else %}<span class="ta-ok ta-asagi">▼</span>{% endif %}{% endfor %}{% else %}—{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>

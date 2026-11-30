@@ -644,3 +644,4 @@ input[type="date"] { cursor: pointer; }
 .ta-table td.ta-sar { white-space: normal; line-height: 1.35; }
 .ta-table th, .ta-table td { padding-left: .6rem; padding-right: .6rem; }
 .main-content.ta-genis { max-width: none; padding-left: 1.2rem; padding-right: 1.2rem; }
+.ta-ok { font-size: 1.05rem; margin-right: .35rem; font-weight: 700; }
