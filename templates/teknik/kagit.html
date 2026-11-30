@@ -9,8 +9,9 @@
 <div class="ta-kart-ust">
   <div class="card"><div class="ta-etiket">Son sinyal</div><div class="ta-buyuk">{{ pill(k.son_sinyal, sinyal_kok) }}</div>
     <div class="ta-kucuk" style="margin-top:6px">{{ k.onceki_sinyal }}</div></div>
-  <div class="card"><div class="ta-etiket">Fiyat</div><div class="ta-buyuk">{{ k.fiyat or '—' }}</div>
-    <div class="ta-kucuk" style="margin-top:6px">{{ k.son_deg }}</div></div>
+  <div class="card"><div class="ta-etiket">Fiyat</div>{% set yeni = t and k.kod != 'ALTIN.S1' and (t.zaman or '') > (sinyaller[0].zaman if sinyaller else '') %}
+    <div class="ta-buyuk">{{ tr_fiyat(t.fiyat) if yeni else (k.fiyat or '—') }}</div>
+    <div class="ta-kucuk" style="margin-top:6px">{% if yeni %}Tarama: {{ tr_zaman(t.zaman) }} · sinyal değişmedi<br>{% endif %}Son yorum: {{ k.son_deg }}</div></div>
   <div class="card"><div class="ta-etiket">Kritik seviyeler</div><div>{{ k.kritik or '—' }}</div></div>
   <div class="card"><div class="ta-etiket">Uzman görüşü</div><div class="ta-kucuk">{{ k.uzman or '—' }}</div></div>
   {% if poz %}<div class="card"><div class="ta-etiket">Pozisyon</div>

@@ -133,15 +133,36 @@ def kagitlar():
     with _ctx["get_db"]() as conn:
         rows = conn.execute("SELECT * FROM ta_kagit ORDER BY sira, kod").fetchall()
         tarama = {r["kod"]: r for r in conn.execute("SELECT * FROM ta_tarama").fetchall()}
+        son_sz = {r[0]: r[1] for r in conn.execute("SELECT kod, MAX(zaman) FROM ta_sinyal GROUP BY kod").fetchall()}
+    if "XAUUSD" in tarama and "ALTIN.S1" not in tarama:
+        tarama["ALTIN.S1"] = tarama["XAUUSD"]
     harita = pozisyon_haritasi(session["user_id"])
     gruplar = []
     for g, ad in GRUPLAR:
-        satirlar = [{"k": r, "poz": kagit_pozisyonlari(r, harita), "t": tarama.get(r["kod"])}
+        satirlar = [{"k": r, "poz": kagit_pozisyonlari(r, harita), "t": tarama.get(r["kod"]),
+                     "yeni": bool(tarama.get(r["kod"]) and (tarama[r["kod"]]["zaman"] or "") > (son_sz.get(r["kod"]) or ""))}
                     for r in rows if r["grup"] == g]
         if satirlar:
             gruplar.append((ad, satirlar))
     return render_template("teknik/kagitlar.html", gruplar=gruplar, sinyal_kok=sinyal_kok,
-                           dokuman=DOKUMAN_URL)
+                           dokuman=DOKUMAN_URL, tr_fiyat=tr_fiyat, tr_zaman=tr_zaman)
+
+
+AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+
+
+def tr_fiyat(x):
+    if x is None:
+        return "—"
+    s = f"{x:,.0f}" if abs(x) >= 10000 else f"{x:,.2f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def tr_zaman(z):
+    try:
+        return f"{int(z[8:10])} {AYLAR[int(z[5:7]) - 1]} {z[11:16]}"
+    except Exception:
+        return z or ""
 
 
 @bp.route("/k/<kod>")
@@ -159,7 +180,7 @@ def kagit(kod):
     poz = kagit_pozisyonlari(k, pozisyon_haritasi(session["user_id"]))
     return render_template("teknik/kagit.html", k=k, degs=degs, sinyaller=sinyaller, t=t, poz=poz,
                            md=md, sinyal_kok=sinyal_kok, isabet=isabet_ozeti(sinyaller),
-                           dokuman=DOKUMAN_URL)
+                           dokuman=DOKUMAN_URL, tr_fiyat=tr_fiyat, tr_zaman=tr_zaman)
 
 
 @bp.route("/sinyaller")
