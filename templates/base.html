@@ -105,7 +105,8 @@
     <a href="{{ url_for('teknik.kagitlar') }}" class="{% if request.endpoint in ('teknik.kagitlar','teknik.kagit') %}active{% endif %}">Kağıtlar</a>
     <a href="{{ url_for('teknik.sinyaller') }}" class="{% if request.endpoint=='teknik.sinyaller' %}active{% endif %}">Sinyal geçmişi</a>
     <a href="{{ url_for('teknik.uzman') }}" class="{% if request.endpoint=='teknik.uzman' %}active{% endif %}">Uzman görüşleri</a>
-    <a href="{{ url_for('teknik.metin_sayfasi', anahtar='gecmis-test') }}" class="{% if request.endpoint=='teknik.metin_sayfasi' %}active{% endif %}">Geçmiş test</a>
+    <a href="{{ url_for('teknik.metin_sayfasi', anahtar='ilk-saat') }}" class="{% if request.endpoint=='teknik.metin_sayfasi' and request.view_args.anahtar=='ilk-saat' %}active{% endif %}">İlk saat</a>
+    <a href="{{ url_for('teknik.metin_sayfasi', anahtar='gecmis-test') }}" class="{% if request.endpoint=='teknik.metin_sayfasi' and request.view_args.anahtar=='gecmis-test' %}active{% endif %}">Geçmiş test</a>
     <a href="{{ url_for('teknik.tarama') }}" class="{% if request.endpoint=='teknik.tarama' %}active{% endif %}">Tarama durumu</a>
     <span class="nav-user">👤 {{ session.username }}</span>
     <button class="theme-toggle" id="themeToggle" title="Tema değiştir">🌙</button>
