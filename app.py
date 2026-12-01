@@ -243,6 +243,7 @@ def init_db():
     _tek_seferlik_dly_alis_2026_11_13(conn)
     _tek_seferlik_dly_alis_fiyat_duzelt_2026_11_13(conn)
     _tek_seferlik_altin_s1_2026_11_23(conn)
+    _tek_seferlik_smh_5_adet_2026_12_01(conn)
     conn.commit()
 
 
@@ -5371,3 +5372,30 @@ def _tek_seferlik_altin_s1_2026_11_23(conn):
 # ── Teknik Analiz sekmesi (teknik.py) ──
 import teknik
 teknik.kur(app, get_db, login_required, hesapla_portfoy)
+
+
+def _tek_seferlik_smh_5_adet_2026_12_01(conn):
+    """SMH 5 adet limit alış, 01.12.2026, $463,13 (toplam $2.315,65), komisyon $1,50 (tek seferlik)."""
+    anahtar = "smh_5_adet_alis_463_13_2026_12_01"
+    conn.execute("CREATE TABLE IF NOT EXISTS tek_seferlik_gocler (ad TEXT PRIMARY KEY)")
+    if conn.execute("SELECT 1 FROM tek_seferlik_gocler WHERE ad=?", (anahtar,)).fetchone():
+        return
+    uids = [r["user_id"] for r in conn.execute(
+        "SELECT DISTINCT user_id FROM islemler WHERE tur='ABD'").fetchall()]
+    if len(uids) != 1:
+        return
+    uid = uids[0]
+    son = conn.execute(
+        "SELECT hesap, araciKurum FROM islemler WHERE user_id=? AND tur='ABD' ORDER BY id DESC LIMIT 1",
+        (uid,)).fetchone()
+    hesap = son["hesap"] or ""
+    aracikurum = son["araciKurum"] or "Midas"
+    adet, fiyat, tarih, komisyon = 5.0, 463.13, "2026-12-01", _komisyon_hesapla("ABD")
+    conn.execute("""
+        INSERT INTO islemler (user_id,sembol,tur,hesap,araciKurum,alissat,adet,fiyat,tutar,tarih,komisyon)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """, (uid, "SMH", "ABD", hesap, aracikurum, "Alış", adet, fiyat,
+          _islem_tutari(adet, fiyat, "Alış", komisyon), tarih, komisyon))
+    conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                 ("SMH", tarih, fiyat))
+    conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
