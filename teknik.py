@@ -398,8 +398,8 @@ def api_pozisyonlar():
     if not api_key_ok():
         abort(403)
     uid = int(request.args.get("user", 1))
-    alanlar = ("sembol", "adet", "maliyet", "ort_maliyet", "fiyat", "guncel_fiyat", "mevcut_deger",
-               "kar_zarar", "kar_zarar_yuzde", "para_birimi", "tur")
+    alanlar = ("sembol", "tur", "para_birimi", "kalan_adet", "alis_maliyet", "son_fiyat", "mevcut_deger",
+               "kar_zarar", "kar_zarar_yuzde", "ort_maliyet")
     out = []
     for p in pozisyon_haritasi(uid).values():
         out.append({k: p[k] for k in p.keys() if k in alanlar} if hasattr(p, "keys") else p)
