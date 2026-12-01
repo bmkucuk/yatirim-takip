@@ -6,6 +6,7 @@ ve /teknik/api/* uçlarıyla buraya yazılır. Bu modül hesap yapmaz; kaydeder,
 gösterir ve sinyal sonrası 1/5/10 işlem günü getirisini otomatik doldurur.
 """
 import os, json
+import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from flask import Blueprint, render_template, request, jsonify, abort, session
@@ -362,3 +363,24 @@ def kur(app, get_db, login_required, hesapla_portfoy):
     with get_db() as conn:
         tablolari_kur(conn)
     app.register_blueprint(bp)
+
+
+@bp.route("/api/bildirim", methods=["POST"])
+def api_bildirim():
+    """{mesaj, baslik?} — ntfy ile telefona bildirim. Konu ta_metin 'ntfy-konu' kaydında."""
+    v = _api()
+    with _ctx["get_db"]() as conn:
+        r = conn.execute("SELECT metin FROM ta_metin WHERE anahtar='ntfy-konu'").fetchone()
+    konu = (r["metin"].strip() if r else "") or os.environ.get("NTFY_TOPIC", "")
+    if not konu:
+        return jsonify(ok=False, hata="ntfy konusu tanımlı değil"), 400
+    govde = {"topic": konu, "title": v.get("baslik") or "Sinyal değişikliği",
+             "message": v.get("mesaj", ""), "tags": ["chart_with_upwards_trend"],
+             "click": "https://yatirim-takip-murat.fly.dev/teknik/"}
+    try:
+        req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(govde).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=15).read()
+    except Exception as e:
+        return jsonify(ok=False, hata=str(e)), 502
+    return jsonify(ok=True)
