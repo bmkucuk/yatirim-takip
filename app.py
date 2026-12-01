@@ -244,6 +244,7 @@ def init_db():
     _tek_seferlik_dly_alis_fiyat_duzelt_2026_11_13(conn)
     _tek_seferlik_altin_s1_2026_11_23(conn)
     _tek_seferlik_smh_5_adet_2026_12_01(conn)
+    _tek_seferlik_igv_5_adet_2026_12_01(conn)
     conn.commit()
 
 
@@ -5398,4 +5399,31 @@ def _tek_seferlik_smh_5_adet_2026_12_01(conn):
           _islem_tutari(adet, fiyat, "Alış", komisyon), tarih, komisyon))
     conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
                  ("SMH", tarih, fiyat))
+    conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
+
+
+def _tek_seferlik_igv_5_adet_2026_12_01(conn):
+    """IGV 5 adet limit alış, 01.12.2026, $99,51 (toplam $497,55), komisyon $1,50 (tek seferlik)."""
+    anahtar = "igv_5_adet_alis_99_51_2026_12_01"
+    conn.execute("CREATE TABLE IF NOT EXISTS tek_seferlik_gocler (ad TEXT PRIMARY KEY)")
+    if conn.execute("SELECT 1 FROM tek_seferlik_gocler WHERE ad=?", (anahtar,)).fetchone():
+        return
+    uids = [r["user_id"] for r in conn.execute(
+        "SELECT DISTINCT user_id FROM islemler WHERE tur='ABD'").fetchall()]
+    if len(uids) != 1:
+        return
+    uid = uids[0]
+    son = conn.execute(
+        "SELECT hesap, araciKurum FROM islemler WHERE user_id=? AND tur='ABD' ORDER BY id DESC LIMIT 1",
+        (uid,)).fetchone()
+    hesap = son["hesap"] or ""
+    aracikurum = son["araciKurum"] or "Midas"
+    adet, fiyat, tarih, komisyon = 5.0, 99.51, "2026-12-01", _komisyon_hesapla("ABD")
+    conn.execute("""
+        INSERT INTO islemler (user_id,sembol,tur,hesap,araciKurum,alissat,adet,fiyat,tutar,tarih,komisyon)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """, (uid, "IGV", "ABD", hesap, aracikurum, "Alış", adet, fiyat,
+          _islem_tutari(adet, fiyat, "Alış", komisyon), tarih, komisyon))
+    conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                 ("IGV", tarih, fiyat))
     conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
