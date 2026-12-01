@@ -246,6 +246,7 @@ def init_db():
     _tek_seferlik_smh_5_adet_2026_12_01(conn)
     _tek_seferlik_igv_5_adet_2026_12_01(conn)
     _tek_seferlik_spy_5_adet_2026_12_01(conn)
+    _tek_seferlik_aapl_satis_2_adet_2026_12_01(conn)
     conn.commit()
 
 
@@ -5454,4 +5455,31 @@ def _tek_seferlik_spy_5_adet_2026_12_01(conn):
           _islem_tutari(adet, fiyat, "Alış", komisyon), tarih, komisyon))
     conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
                  ("SPY", tarih, fiyat))
+    conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
+
+
+def _tek_seferlik_aapl_satis_2_adet_2026_12_01(conn):
+    """AAPL 2 adet limit satış, 01.12.2026, $350,66 (toplam $701,32), komisyon $1,50 (tek seferlik)."""
+    anahtar = "aapl_2_adet_satis_350_66_2026_12_01"
+    conn.execute("CREATE TABLE IF NOT EXISTS tek_seferlik_gocler (ad TEXT PRIMARY KEY)")
+    if conn.execute("SELECT 1 FROM tek_seferlik_gocler WHERE ad=?", (anahtar,)).fetchone():
+        return
+    uids = [r["user_id"] for r in conn.execute(
+        "SELECT DISTINCT user_id FROM islemler WHERE tur='ABD'").fetchall()]
+    if len(uids) != 1:
+        return
+    uid = uids[0]
+    son = conn.execute(
+        "SELECT hesap, araciKurum FROM islemler WHERE user_id=? AND tur='ABD' ORDER BY id DESC LIMIT 1",
+        (uid,)).fetchone()
+    hesap = son["hesap"] or ""
+    aracikurum = son["araciKurum"] or "Midas"
+    adet, fiyat, tarih, komisyon = 2.0, 350.66, "2026-12-01", _komisyon_hesapla("ABD")
+    conn.execute("""
+        INSERT INTO islemler (user_id,sembol,tur,hesap,araciKurum,alissat,adet,fiyat,tutar,tarih,komisyon)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """, (uid, "AAPL", "ABD", hesap, aracikurum, "Satış", adet, fiyat,
+          _islem_tutari(adet, fiyat, "Satış", komisyon), tarih, komisyon))
+    conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                 ("AAPL", tarih, fiyat))
     conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
