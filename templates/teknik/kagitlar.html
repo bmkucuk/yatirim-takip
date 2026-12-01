@@ -6,6 +6,16 @@
   <h2>📈 Kağıtlar</h2>
   <span class="header-meta">Sütun başlığına tıklayarak sıralayabilirsiniz</span>
 </div>
+{% if degisen %}
+<div class="card ta-degisim">
+  <div class="ta-etiket">Son 24 saatteki sinyal değişiklikleri</div>
+  {% for d in degisen %}
+  <div class="ta-degisim-satir"><a href="{{ url_for('teknik.kagit', kod=d.kod) }}"><b>{{ d.kod }}</b></a>
+    <span class="ta-kucuk">{{ d.onceki }}</span> → <span class="ta-s ta-s-{{ sinyal_kok(d.sinyal) }}">{{ d.sinyal }}</span>
+    <span class="ta-kucuk">· {{ tr_zaman(d.zaman) }}{% if d.fiyat is not none %} · fiyat {{ tr_fiyat(d.fiyat) }}{% endif %}{% if d.gerekce %} · {{ d.gerekce }}{% endif %}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
 {% if not gruplar %}
 <div class="card"><p style="color:var(--text2)">Henüz kağıt yok.</p></div>
 {% else %}
@@ -20,7 +30,7 @@
   <tbody>
     <tr class="ta-grup"><td class="ta-grup-baslik" colspan="9">{{ ad }}</td></tr>
     {% for s in satirlar %}{% set k = s.k %}
-    <tr>
+    <tr{% if k.kod in yeni_kodlar %} class="ta-yeni"{% endif %}>
       <td><a href="{{ url_for('teknik.kagit', kod=k.kod) }}"><strong>{{ k.kod }}</strong></a>
         {% if k.ad %}<div class="ta-kucuk">{{ k.ad }}</div>{% endif %}</td>
       {% set yeni = s.yeni %}

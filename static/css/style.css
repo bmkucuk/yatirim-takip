@@ -645,3 +645,8 @@ input[type="date"] { cursor: pointer; }
 .ta-table th, .ta-table td { padding-left: .6rem; padding-right: .6rem; }
 .main-content.ta-genis { max-width: none; padding-left: 1.2rem; padding-right: 1.2rem; }
 .ta-ok { font-size: 1.05rem; margin-right: .35rem; font-weight: 700; }
+.ta-degisim { border-left: 3px solid var(--accent); margin-bottom: 1rem; }
+.ta-degisim-satir { padding: .35rem 0; border-bottom: 1px solid var(--border); }
+.ta-degisim-satir:last-child { border-bottom: none; }
+.ta-table tr.ta-yeni td { background: rgba(88,166,255,.12); }
+.ta-table tr.ta-yeni td:first-child { box-shadow: inset 3px 0 0 var(--accent); }

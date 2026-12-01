@@ -7,7 +7,7 @@ gösterir ve sinyal sonrası 1/5/10 işlem günü getirisini otomatik doldurur.
 """
 import os, json
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from flask import Blueprint, render_template, request, jsonify, abort, session
 
@@ -135,6 +135,11 @@ def kagitlar():
         rows = conn.execute("SELECT * FROM ta_kagit ORDER BY sira, kod").fetchall()
         tarama = {r["kod"]: r for r in conn.execute("SELECT * FROM ta_tarama").fetchall()}
         son_sz = {r[0]: r[1] for r in conn.execute("SELECT kod, MAX(zaman) FROM ta_sinyal GROUP BY kod").fetchall()}
+        esik = (datetime.now(TR) - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M")
+        degisen = [r for r in conn.execute("SELECT * FROM ta_sinyal WHERE zaman >= ? ORDER BY zaman DESC, id DESC",
+                                           (esik,)).fetchall()
+                   if r["onceki"] and r["kaynak"] != "yeniden başlatma"
+                   and sinyal_kok(r["onceki"]) != sinyal_kok(r["sinyal"])]
     if "XAUUSD" in tarama and "ALTIN.S1" not in tarama:
         tarama["ALTIN.S1"] = tarama["XAUUSD"]
     harita = pozisyon_haritasi(session["user_id"])
@@ -146,7 +151,8 @@ def kagitlar():
         if satirlar:
             gruplar.append((ad, satirlar))
     return render_template("teknik/kagitlar.html", gruplar=gruplar, sinyal_kok=sinyal_kok,
-                           dokuman=DOKUMAN_URL, tr_fiyat=tr_fiyat, tr_zaman=tr_zaman)
+                           dokuman=DOKUMAN_URL, tr_fiyat=tr_fiyat, tr_zaman=tr_zaman,
+                           degisen=degisen, yeni_kodlar={r["kod"] for r in degisen})
 
 
 AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
