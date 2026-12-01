@@ -390,3 +390,17 @@ def api_bildirim():
     except Exception as e:
         return jsonify(ok=False, hata=str(e)), 502
     return jsonify(ok=True)
+
+
+@bp.route("/api/pozisyonlar")
+def api_pozisyonlar():
+    """Yatırım Takip'teki güncel pozisyonlar (anahtarla; kullanıcı ?user=, varsayılan 1)."""
+    if not api_key_ok():
+        abort(403)
+    uid = int(request.args.get("user", 1))
+    alanlar = ("sembol", "adet", "maliyet", "ort_maliyet", "fiyat", "guncel_fiyat", "mevcut_deger",
+               "kar_zarar", "kar_zarar_yuzde", "para_birimi", "tur")
+    out = []
+    for p in pozisyon_haritasi(uid).values():
+        out.append({k: p[k] for k in p.keys() if k in alanlar} if hasattr(p, "keys") else p)
+    return jsonify(out)
