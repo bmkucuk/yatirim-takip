@@ -247,6 +247,7 @@ def init_db():
     _tek_seferlik_igv_5_adet_2026_12_01(conn)
     _tek_seferlik_spy_5_adet_2026_12_01(conn)
     _tek_seferlik_aapl_satis_2_adet_2026_12_01(conn)
+    _tek_seferlik_qqqm_5_adet_2026_12_02(conn)
     conn.commit()
 
 
@@ -5482,4 +5483,31 @@ def _tek_seferlik_aapl_satis_2_adet_2026_12_01(conn):
           _islem_tutari(adet, fiyat, "Satış", komisyon), tarih, komisyon))
     conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
                  ("AAPL", tarih, fiyat))
+    conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
+
+
+def _tek_seferlik_qqqm_5_adet_2026_12_02(conn):
+    """QQQM (Invesco NASDAQ 100 ETF) 5 adet limit alış, 02.12.2026, $274,65 (toplam $1.373,25), komisyon $1,50 (tek seferlik)."""
+    anahtar = "qqqm_5_adet_alis_274_65_2026_12_02"
+    conn.execute("CREATE TABLE IF NOT EXISTS tek_seferlik_gocler (ad TEXT PRIMARY KEY)")
+    if conn.execute("SELECT 1 FROM tek_seferlik_gocler WHERE ad=?", (anahtar,)).fetchone():
+        return
+    uids = [r["user_id"] for r in conn.execute(
+        "SELECT DISTINCT user_id FROM islemler WHERE tur='ABD'").fetchall()]
+    if len(uids) != 1:
+        return
+    uid = uids[0]
+    son = conn.execute(
+        "SELECT hesap, araciKurum FROM islemler WHERE user_id=? AND tur='ABD' ORDER BY id DESC LIMIT 1",
+        (uid,)).fetchone()
+    hesap = son["hesap"] or ""
+    aracikurum = son["araciKurum"] or "Midas"
+    adet, fiyat, tarih, komisyon = 5.0, 274.65, "2026-12-02", _komisyon_hesapla("ABD")
+    conn.execute("""
+        INSERT INTO islemler (user_id,sembol,tur,hesap,araciKurum,alissat,adet,fiyat,tutar,tarih,komisyon)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """, (uid, "QQQM", "ABD", hesap, aracikurum, "Alış", adet, fiyat,
+          _islem_tutari(adet, fiyat, "Alış", komisyon), tarih, komisyon))
+    conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                 ("QQQM", tarih, fiyat))
     conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
