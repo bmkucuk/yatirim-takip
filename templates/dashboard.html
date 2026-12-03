@@ -209,24 +209,25 @@ async function tarihteDegerHesapla() {
 {% macro portfoy_tablosu(pozisyonlar, para, baslik, renk, anahtar) %}
 {% if pozisyonlar %}
 {% set toplam_deger = pozisyonlar|sum(attribute='mevcut_deger') %}
+<style>th.sortable{cursor:pointer;user-select:none;white-space:nowrap}</style>
 <div id="tablo-{{ anahtar }}" class="table-wrap">
 <table class="data-table">
   <thead>
     <tr>
-      <th>Sembol</th>
-      <th>Son Fiyat</th>
-      <th>Adet</th>
-      <th>Ort. Maliyet</th>
-      <th>Maliyet</th>
-      <th style="text-align:center">Günlük</th>
-      <th>Haftalık</th>
-      <th>Aylık</th>
-      <th>3 Aylık</th>
-      <th>YBB</th>
-      <th>Mevcut Değer</th>
-      <th>Kar/Zarar</th>
-      <th>Gün</th>
-      <th>Dağılım</th>
+      <th class="sortable" onclick="tabloSirala(this)">Sembol</th>
+      <th class="sortable" onclick="tabloSirala(this)">Son Fiyat</th>
+      <th class="sortable" onclick="tabloSirala(this)">Adet</th>
+      <th class="sortable" onclick="tabloSirala(this)">Ort. Maliyet</th>
+      <th class="sortable" onclick="tabloSirala(this)">Maliyet</th>
+      <th class="sortable" onclick="tabloSirala(this)" style="text-align:center">Günlük</th>
+      <th class="sortable" onclick="tabloSirala(this)">Haftalık</th>
+      <th class="sortable" onclick="tabloSirala(this)">Aylık</th>
+      <th class="sortable" onclick="tabloSirala(this)">3 Aylık</th>
+      <th class="sortable" onclick="tabloSirala(this)">YBB</th>
+      <th class="sortable" onclick="tabloSirala(this)">Mevcut Değer</th>
+      <th class="sortable" onclick="tabloSirala(this)">Kar/Zarar</th>
+      <th class="sortable" onclick="tabloSirala(this)">Gün</th>
+      <th class="sortable" onclick="tabloSirala(this)">Dağılım</th>
     </tr>
   </thead>
   <tbody>
@@ -243,28 +244,28 @@ async function tarihteDegerHesapla() {
       <strong>{{ p.sembol }}</strong>
       {% endif %}
     </td>
-    <td>{{ "{:.4f}".format(p.son_fiyat).rstrip('0').rstrip('.') | replace(".",",") }} {{ para }}</td>
-    <td>{{ "{:,.0f}".format(p.kalan_adet).replace(",",".") }}</td>
-    <td>{{ ("{:,.2f}".format(p.alis_maliyet / p.kalan_adet).replace(",","X").replace(".",",").replace("X",".") ~ " " ~ para) if p.kalan_adet else "—" }}</td>
-    <td>{{ "{:,.2f}".format(p.alis_maliyet).replace(",","X").replace(".",",").replace("X",".") }} {{ para }}</td>
-    <td class="{{ 'pos' if p.gunluk_tl >= 0 else 'neg' }}" style="text-align:center">
+    <td data-v="{{ p.son_fiyat }}">{{ "{:.4f}".format(p.son_fiyat).rstrip('0').rstrip('.') | replace(".",",") }} {{ para }}</td>
+    <td data-v="{{ p.kalan_adet }}">{{ "{:,.0f}".format(p.kalan_adet).replace(",",".") }}</td>
+    <td data-v="{{ (p.alis_maliyet / p.kalan_adet) if p.kalan_adet else '' }}">{{ ("{:,.2f}".format(p.alis_maliyet / p.kalan_adet).replace(",","X").replace(".",",").replace("X",".") ~ " " ~ para) if p.kalan_adet else "—" }}</td>
+    <td data-v="{{ p.alis_maliyet }}">{{ "{:,.2f}".format(p.alis_maliyet).replace(",","X").replace(".",",").replace("X",".") }} {{ para }}</td>
+    <td data-v="{{ p.gunluk_tl }}" class="{{ 'pos' if p.gunluk_tl >= 0 else 'neg' }}" style="text-align:center">
       {{ ("▲ " if p.gunluk_tl>=0 else "▼ ") }}{{ "{:,.0f}".format(p.gunluk_tl|abs).replace(",",".") }} {{ para }}<br>
       <small>%{{ "{:.2f}".format(p.gunluk_yuzde|abs).replace(".",",") }}</small>
     </td>
-    <td class="{{ 'pos' if p.hafta_pct and p.hafta_pct >= 0 else 'neg' if p.hafta_pct else '' }}">
+    <td data-v="{{ p.hafta_pct if p.hafta_pct is not none else '' }}" class="{{ 'pos' if p.hafta_pct and p.hafta_pct >= 0 else 'neg' if p.hafta_pct else '' }}">
       {% if p.hafta_pct is not none %}{{ ("▲" if p.hafta_pct>=0 else "▼") }} %{{ "{:.2f}".format(p.hafta_pct|abs).replace(".",",") }}{% else %}—{% endif %}
     </td>
-    <td class="{{ 'pos' if p.ay_pct and p.ay_pct >= 0 else 'neg' if p.ay_pct else '' }}">
+    <td data-v="{{ p.ay_pct if p.ay_pct is not none else '' }}" class="{{ 'pos' if p.ay_pct and p.ay_pct >= 0 else 'neg' if p.ay_pct else '' }}">
       {% if p.ay_pct is not none %}{{ ("▲" if p.ay_pct>=0 else "▼") }} %{{ "{:.2f}".format(p.ay_pct|abs).replace(".",",") }}{% else %}—{% endif %}
     </td>
-    <td class="{{ 'pos' if p.uc_ay_pct and p.uc_ay_pct >= 0 else 'neg' if p.uc_ay_pct else '' }}">
+    <td data-v="{{ p.uc_ay_pct if p.uc_ay_pct is not none else '' }}" class="{{ 'pos' if p.uc_ay_pct and p.uc_ay_pct >= 0 else 'neg' if p.uc_ay_pct else '' }}">
       {% if p.uc_ay_pct is not none %}{{ ("▲" if p.uc_ay_pct>=0 else "▼") }} %{{ "{:.2f}".format(p.uc_ay_pct|abs).replace(".",",") }}{% else %}—{% endif %}
     </td>
-    <td class="{{ 'pos' if p.yb_pct and p.yb_pct >= 0 else 'neg' if p.yb_pct else '' }}">
+    <td data-v="{{ p.yb_pct if p.yb_pct is not none else '' }}" class="{{ 'pos' if p.yb_pct and p.yb_pct >= 0 else 'neg' if p.yb_pct else '' }}">
       {% if p.yb_pct is not none %}{{ ("▲" if p.yb_pct>=0 else "▼") }} %{{ "{:.2f}".format(p.yb_pct|abs).replace(".",",") }}{% else %}—{% endif %}
     </td>
-    <td><strong>{{ "{:,.0f}".format(p.mevcut_deger).replace(",",".") }} {{ para }}</strong></td>
-    <td class="{{ 'pos' if p.kar_zarar >= 0 else 'neg' }}">
+    <td data-v="{{ p.mevcut_deger }}"><strong>{{ "{:,.0f}".format(p.mevcut_deger).replace(",",".") }} {{ para }}</strong></td>
+    <td data-v="{{ p.kar_zarar }}" class="{{ 'pos' if p.kar_zarar >= 0 else 'neg' }}">
       {{ ("+" if p.kar_zarar>=0 else "") }}{{ "{:,.0f}".format(p.kar_zarar).replace(",",".") }} {{ para }}
       {% if p.alis_maliyet %}
       <br><small>{{ ("▲ %" if p.kar_zarar>=0 else "▼ %") }}{{ "{:.2f}".format((p.kar_zarar / p.alis_maliyet * 100)|abs).replace(".",",") }}{% if not p.vergisiz and not p.abd_vergi and p.kar_zarar > 0 %} <span style="color:var(--text2);font-weight:400;font-size:0.7rem">brüt</span>{% endif %}</small>
@@ -278,13 +279,13 @@ async function tarihteDegerHesapla() {
       {% endif %}
       {% endif %}
     </td>
-    <td style="text-align:center">
+    <td data-v="{{ p.gun_sayisi if p.gun_sayisi is not none else '' }}" style="text-align:center">
       {% if p.gun_sayisi is not none %}{{ p.gun_sayisi }}{% else %}—{% endif %}
       {% if p.yillik_getiri_pct is not none %}
       <br><small style="color:var(--text2)" title="Yıllıklandırılmış getiri">%{{ "{:.1f}".format(p.yillik_getiri_pct).replace(".",",") }}/yıl</small>
       {% endif %}
     </td>
-    <td>{{ "{:.1f}".format((p.mevcut_deger / toplam_deger * 100) if toplam_deger else 0).replace(".",",") }}%</td>
+    <td data-v="{{ (p.mevcut_deger / toplam_deger * 100) if toplam_deger else 0 }}">{{ "{:.1f}".format((p.mevcut_deger / toplam_deger * 100) if toplam_deger else 0).replace(".",",") }}%</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -548,6 +549,40 @@ async function fiyatlariGuncelle() {
 
 <script>
 // Pozisyon tablosu aç/kapa: durum tarayıcıda hatırlanır (localStorage, hata olursa sessizce atlanır)
+
+function tabloSirala(th) {
+  var table = th.closest('table');
+  var idx = th.cellIndex;
+  var yeniYon = th.dataset.dir === 'asc' ? 'desc' : 'asc';
+  table.querySelectorAll('th.sortable').forEach(function(h) {
+    delete h.dataset.dir;
+    var s = h.querySelector('.srt'); if (s) s.textContent = '';
+  });
+  th.dataset.dir = yeniYon;
+  var ok = th.querySelector('.srt');
+  if (!ok) { ok = document.createElement('span'); ok.className = 'srt'; ok.style.marginLeft = '4px'; th.appendChild(ok); }
+  ok.textContent = yeniYon === 'asc' ? '▲' : '▼';
+  var tbody = table.tBodies[0];
+  var satirlar = Array.from(tbody.rows);
+  var metin = idx === 0;
+  function deger(tr) {
+    var c = tr.cells[idx];
+    if (metin) return c.textContent.trim().toUpperCase();
+    var v = c.dataset.v;
+    if (v === undefined || v === '' || v === 'None') return null;
+    var n = parseFloat(v);
+    return isNaN(n) ? null : n;
+  }
+  satirlar.sort(function(a, b) {
+    var x = deger(a), y = deger(b);
+    if (x === null && y === null) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    var r = (x < y) ? -1 : (x > y) ? 1 : 0;
+    return yeniYon === 'asc' ? r : -r;
+  });
+  satirlar.forEach(function(tr) { tbody.appendChild(tr); });
+}
 function bolumAc(k) {
   var el = document.getElementById('tablo-' + k);
   var ok = document.getElementById('ok-' + k);
