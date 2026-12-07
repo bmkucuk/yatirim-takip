@@ -331,6 +331,9 @@ def api_tarama():
             if v.get("fiyat") is not None:
                 conn.execute("INSERT OR REPLACE INTO ta_fiyat (kod, tarih, fiyat) VALUES (?,?,?)",
                              (kod, v.get("tarih") or zaman[:10], v["fiyat"]))
+                # Kağıt kartındaki fiyat her taramada güncel kalsın (sinyal değişmese de)
+                conn.execute("UPDATE ta_kagit SET fiyat=? WHERE kod=?",
+                             (tr_fiyat(float(v["fiyat"])), kod))
             getirileri_doldur(conn, kod)
     return jsonify(ok=True, onceki=onceki)
 
