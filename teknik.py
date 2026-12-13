@@ -348,6 +348,15 @@ def api_metin(anahtar):
     return jsonify(ok=True)
 
 
+@bp.route("/api/metin/<anahtar>", methods=["GET"])
+def api_metin_oku(anahtar):
+    if not api_key_ok():
+        abort(403)
+    with _ctx["get_db"]() as conn:
+        r = conn.execute("SELECT * FROM ta_metin WHERE anahtar=?", (anahtar,)).fetchone()
+    return jsonify(dict(r) if r else {})
+
+
 @bp.route("/api/durum")
 def api_durum():
     if not api_key_ok():
