@@ -72,6 +72,8 @@ def tablolari_kur(conn):
         stG INTEGER, wt1 REAL, wt2 REAL, ema200 REAL, bulut_ust REAL, hacim_oran REAL, zaman TEXT);
     CREATE TABLE IF NOT EXISTS ta_fiyat (kod TEXT, tarih TEXT, fiyat REAL, PRIMARY KEY (kod, tarih));
     CREATE TABLE IF NOT EXISTS ta_metin (anahtar TEXT PRIMARY KEY, baslik TEXT, metin TEXT, zaman TEXT);
+    CREATE TABLE IF NOT EXISTS ta_bildirim (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, zaman TEXT, baslik TEXT, mesaj TEXT);
     """)
 
 
@@ -140,6 +142,9 @@ def kagitlar():
                                            (esik,)).fetchall()
                    if r["onceki"] and r["kaynak"] != "yeniden başlatma"
                    and sinyal_kok(r["onceki"]) != sinyal_kok(r["sinyal"])]
+        esik2 = (datetime.now(TR) - timedelta(hours=48)).strftime("%Y-%m-%d %H:%M")
+        bildirimler = conn.execute("SELECT * FROM ta_bildirim WHERE zaman >= ? ORDER BY id DESC LIMIT 20",
+                                   (esik2,)).fetchall()
     if "XAUUSD" in tarama and "ALTIN.S1" not in tarama:
         tarama["ALTIN.S1"] = tarama["XAUUSD"]
     harita = pozisyon_haritasi(session["user_id"])
@@ -152,7 +157,7 @@ def kagitlar():
             gruplar.append((ad, satirlar))
     return render_template("teknik/kagitlar.html", gruplar=gruplar, sinyal_kok=sinyal_kok,
                            dokuman=DOKUMAN_URL, tr_fiyat=tr_fiyat, tr_zaman=tr_zaman,
-                           degisen=degisen, yeni_kodlar={r["kod"] for r in degisen})
+                           degisen=degisen, bildirimler=bildirimler, yeni_kodlar={r["kod"] for r in degisen})
 
 
 AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
@@ -395,6 +400,14 @@ def api_bildirim():
     govde = {"topic": konu, "title": v.get("baslik") or "Sinyal değişikliği",
              "message": v.get("mesaj", ""), "tags": ["chart_with_upwards_trend"],
              "click": "https://yatirim-takip-murat.fly.dev/teknik/"}
+    with _ctx["get_db"]() as conn:
+        cur = conn.execute("INSERT INTO ta_bildirim (zaman, baslik, mesaj) VALUES (?,?,?)",
+                           (v.get("zaman") or datetime.now(TR).strftime("%Y-%m-%d %H:%M"), govde["title"], govde["message"]))
+        bid = cur.lastrowid
+        conn.commit()
+    govde["click"] = f"https://yatirim-takip-murat.fly.dev/teknik/#b{bid}"
+    if v.get("sadece_kayit"):
+        return jsonify(ok=True, id=bid)
     try:
         req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(govde).encode("utf-8"),
                                      headers={"Content-Type": "application/json"})

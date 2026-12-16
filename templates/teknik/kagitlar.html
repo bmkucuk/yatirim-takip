@@ -6,6 +6,17 @@
   <h2>📈 Kağıtlar</h2>
   <span class="header-meta">Sütun başlığına tıklayarak sıralayabilirsiniz</span>
 </div>
+{% if bildirimler %}
+<div class="card ta-degisim">
+  <div class="ta-etiket">Telefona giden bildirimler (son 48 saat)</div>
+  {% for b in bildirimler %}
+  <div class="ta-degisim-satir" id="b{{ b.id }}" style="padding:6px 0;border-bottom:1px solid var(--border,#333)">
+    <b>{{ b.baslik }}</b> <span class="ta-kucuk">· {{ tr_zaman(b.zaman) }}</span>
+    <div style="white-space:pre-line;margin-top:2px">{{ b.mesaj }}</div></div>
+  {% endfor %}
+</div>
+<style>.ta-degisim-satir:target{background:rgba(255,200,0,.15)}</style>
+{% endif %}
 {% if degisen %}
 <div class="card ta-degisim">
   <div class="ta-etiket">Son 24 saatteki sinyal değişiklikleri</div>
