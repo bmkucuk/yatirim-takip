@@ -5595,3 +5595,110 @@ def _tek_seferlik_igv_5_adet_2026_12_03(conn):
     conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
                  ("IGV", tarih, fiyat))
     conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
+
+
+# ── ABD anlık fiyat: sayfa girişinde + borsa açıkken 2 saatte bir ─────────────
+import threading as _abd_th
+import time as _abd_time
+
+_ABD_SON_DOSYA = os.path.join(os.path.dirname(DB_PATH), "abd_anlik_son.txt")
+_ABD_KILIT_DOSYA = os.path.join(os.path.dirname(DB_PATH), "abd_anlik.lock")
+
+
+def _abd_son_zaman():
+    try:
+        return float(open(_ABD_SON_DOSYA).read().strip())
+    except Exception:
+        return 0.0
+
+
+def abd_anlik_guncelle(kaynak="sayfa"):
+    """ABD hisse/ETF fiyatlarını TradingView'den tek istekte çekip fiyat_gecmisi'ne yazar."""
+    from price_fetcher import fetch_abd_tradingview, _abd_islem_tarihi
+    with get_db() as conn:
+        semboller = [r["sembol"] for r in conn.execute(
+            "SELECT DISTINCT sembol FROM islemler WHERE tur='ABD'").fetchall()]
+    if not semboller:
+        return 0
+    fiyatlar = fetch_abd_tradingview(semboller)
+    tarih = _abd_islem_tarihi()
+    with get_db() as conn:
+        for s, f in fiyatlar.items():
+            conn.execute("INSERT OR REPLACE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                         (s, tarih, round(float(f), 4)))
+        if kaynak != "sayfa":
+            eksik = [s for s in semboller if s not in fiyatlar]
+            conn.execute("INSERT INTO price_fetch_log (tarih, sonuc, detay) VALUES (?,?,?)",
+                         (datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M:%S"),
+                          "TradingView", f"{len(fiyatlar)} ABD fiyatı güncellendi ({kaynak})."
+                          + (f" Alınamayan: {','.join(eksik)}" if eksik else "")))
+    try:
+        with open(_ABD_SON_DOSYA, "w") as f:
+            f.write(str(_abd_time.time()))
+    except Exception:
+        pass
+    return len(fiyatlar)
+
+
+@app.before_request
+def _abd_sayfa_girisi():
+    """Ana sayfaya her girişte ABD fiyatlarını tazele (aynı dakika içinde tekrar çekmez)."""
+    if request.endpoint != "dashboard" or request.method != "GET":
+        return
+    _abd_zamanlayici_baslat()
+    if _abd_time.time() - _abd_son_zaman() < 60:
+        return
+    try:
+        abd_anlik_guncelle("sayfa")
+    except Exception:
+        pass
+
+
+def _abd_zamanlayici():
+    """Borsa açıkken (NY 09:30–16:00, hafta içi) açılışta ve sonra 2 saatte bir,
+    ayrıca kapanıştan hemen sonra bir kez günceller. Tek işçi çalıştırır (dosya kilidi)."""
+    import fcntl
+    try:
+        kilit = open(_ABD_KILIT_DOSYA, "w")
+        fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except Exception:
+        return  # başka bir işçi zamanlayıcıyı yürütüyor
+    son_planli = None
+    while True:
+        try:
+            ny = datetime.now(ZoneInfo("America/New_York"))
+            if ny.weekday() < 5:
+                dk = ny.hour * 60 + ny.minute
+                acilis, kapanis = 9 * 60 + 30, 16 * 60
+                slot = None
+                if acilis <= dk < kapanis:
+                    slot = (dk - acilis) // 120          # 09:30, 11:30, 13:30, 15:30
+                elif kapanis + 2 <= dk < kapanis + 30:
+                    slot = "kapanis"                     # 16:02 kapanış fiyatı
+                if slot is not None:
+                    anahtar = f"{ny.date()}-{slot}"
+                    if anahtar != son_planli:
+                        abd_anlik_guncelle("otomatik, borsa açık" if slot != "kapanis" else "otomatik, kapanış")
+                        son_planli = anahtar
+        except Exception:
+            pass
+        _abd_time.sleep(60)
+
+
+_abd_zamanlayici_basladi = False
+
+
+def _abd_zamanlayici_baslat():
+    global _abd_zamanlayici_basladi
+    if not _abd_zamanlayici_basladi:
+        _abd_zamanlayici_basladi = True
+        _abd_th.Thread(target=_abd_zamanlayici, daemon=True).start()
+
+
+@app.before_request
+def _abd_zamanlayici_her_istek():
+    _abd_zamanlayici_baslat()
+
+
+# gunicorn --preload: ana süreçte de başlat (istek gelmese bile çalışsın)
+_abd_zamanlayici_baslat()
