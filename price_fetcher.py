@@ -260,7 +260,7 @@ def fetch_hisse_toplu(semboller, tur_map=None):
 
 
 
-_TV_ABD_BORSALAR = ("NASDAQ", "NYSE", "AMEX", "NYSEARCA", "BATS")
+_TV_ABD_BORSALAR = ("NASDAQ", "NYSE", "AMEX", "NYSEARCA", "BATS", "CBOE")
 
 
 def fetch_abd_tradingview(semboller):
