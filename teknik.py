@@ -343,6 +343,29 @@ def api_tarama():
     return jsonify(ok=True, onceki=onceki)
 
 
+@bp.route("/api/fiyat", methods=["POST"])
+def api_fiyat():
+    """Yalnızca fiyat günceller (ör. ABD kapanışı): [{kod, fiyat, tarih?}].
+    Gösterge değerlerine dokunmaz."""
+    liste = _api()
+    if isinstance(liste, dict):
+        liste = liste.get("liste", [])
+    zaman = simdi()
+    with _ctx["get_db"]() as conn:
+        for v in liste:
+            kod = v["kod"].upper()
+            f = float(v["fiyat"])
+            if conn.execute("SELECT 1 FROM ta_tarama WHERE kod=?", (kod,)).fetchone():
+                conn.execute("UPDATE ta_tarama SET fiyat=?, zaman=? WHERE kod=?", (f, zaman, kod))
+            else:
+                conn.execute("INSERT INTO ta_tarama (kod, fiyat, zaman) VALUES (?,?,?)", (kod, f, zaman))
+            conn.execute("INSERT OR REPLACE INTO ta_fiyat (kod, tarih, fiyat) VALUES (?,?,?)",
+                         (kod, v.get("tarih") or zaman[:10], f))
+            conn.execute("UPDATE ta_kagit SET fiyat=? WHERE kod=?", (tr_fiyat(f), kod))
+            getirileri_doldur(conn, kod)
+    return jsonify(ok=True, adet=len(liste))
+
+
 @bp.route("/api/metin/<anahtar>", methods=["POST"])
 def api_metin(anahtar):
     """{baslik, metin (markdown)} — ör. 'gecmis-test'"""
