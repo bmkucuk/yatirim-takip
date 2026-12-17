@@ -5641,6 +5641,32 @@ def abd_anlik_guncelle(kaynak="sayfa"):
     return len(fiyatlar)
 
 
+def bist_anlik_guncelle(kaynak="sayfa"):
+    """BIST hisse/sertifika fiyatlarını TradingView'den çekip fiyat_gecmisi'ne yazar (yalnızca seans saatinde)."""
+    from price_fetcher import fetch_bist_tradingview
+    tr = datetime.now(ZoneInfo("Europe/Istanbul"))
+    if tr.weekday() >= 5 or not (10 * 60 <= tr.hour * 60 + tr.minute <= 18 * 60 + 30):
+        return 0
+    with get_db() as conn:
+        semboller = [r["sembol"] for r in conn.execute(
+            "SELECT DISTINCT sembol FROM islemler WHERE tur='BIST'").fetchall()]
+    if not semboller:
+        return 0
+    fiyatlar = fetch_bist_tradingview(semboller)
+    tarih = tr.strftime("%Y-%m-%d")
+    with get_db() as conn:
+        for s, f in fiyatlar.items():
+            conn.execute("INSERT OR REPLACE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                         (s, tarih, round(float(f), 4)))
+        if kaynak != "sayfa":
+            eksik = [s for s in semboller if s not in fiyatlar]
+            conn.execute("INSERT INTO price_fetch_log (tarih, sonuc, detay) VALUES (?,?,?)",
+                         (tr.strftime("%Y-%m-%d %H:%M:%S"), "TradingView",
+                          f"{len(fiyatlar)} BIST fiyatı güncellendi ({kaynak})."
+                          + (f" Alınamayan: {','.join(eksik)}" if eksik else "")))
+    return len(fiyatlar)
+
+
 @app.before_request
 def _abd_sayfa_girisi():
     """Ana sayfaya her girişte ABD fiyatlarını tazele (aynı dakika içinde tekrar çekmez)."""
@@ -5651,6 +5677,10 @@ def _abd_sayfa_girisi():
         return
     try:
         abd_anlik_guncelle("sayfa")
+    except Exception:
+        pass
+    try:
+        bist_anlik_guncelle("sayfa")
     except Exception:
         pass
 
@@ -5665,6 +5695,7 @@ def _abd_zamanlayici():
     except Exception:
         return  # başka bir işçi zamanlayıcıyı yürütüyor
     son_planli = None
+    son_bist = None
     while True:
         try:
             ny = datetime.now(ZoneInfo("America/New_York"))
@@ -5681,6 +5712,22 @@ def _abd_zamanlayici():
                     if anahtar != son_planli:
                         abd_anlik_guncelle("otomatik, borsa açık" if slot != "kapanis" else "otomatik, kapanış")
                         son_planli = anahtar
+        except Exception:
+            pass
+        try:
+            tr = datetime.now(ZoneInfo("Europe/Istanbul"))
+            if tr.weekday() < 5:
+                dk = tr.hour * 60 + tr.minute
+                bslot = None
+                if 10 * 60 <= dk < 18 * 60:
+                    bslot = (dk - 10 * 60) // 120        # 10:00, 12:00, 14:00, 16:00
+                elif 18 * 60 + 12 <= dk < 18 * 60 + 30:
+                    bslot = "kapanis"                    # 18:12 kapanış (kapanış seansı sonrası)
+                if bslot is not None:
+                    banahtar = f"{tr.date()}-{bslot}"
+                    if banahtar != son_bist:
+                        bist_anlik_guncelle("otomatik, borsa açık" if bslot != "kapanis" else "otomatik, kapanış")
+                        son_bist = banahtar
         except Exception:
             pass
         _abd_time.sleep(60)
