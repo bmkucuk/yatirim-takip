@@ -251,6 +251,7 @@ def init_db():
     _tek_seferlik_smh_5_adet_2026_12_03(conn)
     _tek_seferlik_dram_10_adet_2026_12_03(conn)
     _tek_seferlik_igv_5_adet_2026_12_03(conn)
+    _tek_seferlik_altin_s1_1000_2026_12_17(conn)
     conn.commit()
 
 
@@ -5702,3 +5703,27 @@ def _abd_zamanlayici_her_istek():
 
 # gunicorn --preload: ana süreçte de başlat (istek gelmese bile çalışsın)
 _abd_zamanlayici_baslat()
+
+
+def _tek_seferlik_altin_s1_1000_2026_12_17(conn):
+    """ALTIN.S1 (Midas) 1.000 adet limit alış, 17.12.2026, ₺66,25 - toplam ₺66.250,00, komisyon yok (tek seferlik)."""
+    anahtar = "altin_s1_alis_1000_66_25_2026_12_17"
+    conn.execute("CREATE TABLE IF NOT EXISTS tek_seferlik_gocler (ad TEXT PRIMARY KEY)")
+    if conn.execute("SELECT 1 FROM tek_seferlik_gocler WHERE ad=?", (anahtar,)).fetchone():
+        return
+    uids = [r["user_id"] for r in conn.execute("SELECT DISTINCT user_id FROM islemler").fetchall()]
+    if len(uids) != 1:
+        return
+    uid = uids[0]
+    son = conn.execute(
+        "SELECT hesap FROM islemler WHERE user_id=? ORDER BY id DESC LIMIT 1", (uid,)).fetchone()
+    hesap = (son["hesap"] if son else "") or ""
+    sembol, tarih, adet, fiyat, alissat = "ALTIN.S1", "2026-12-17", 1000.0, 66.25, "Alış"
+    conn.execute("""
+        INSERT INTO islemler (user_id,sembol,tur,hesap,araciKurum,alissat,adet,fiyat,tutar,tarih,komisyon)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """, (uid, sembol, "BIST", hesap, "Midas", alissat, adet, fiyat,
+          _islem_tutari(adet, fiyat, alissat, 0.0), tarih, 0.0))
+    conn.execute("INSERT OR IGNORE INTO fiyat_gecmisi (sembol, tarih, fiyat) VALUES (?,?,?)",
+                 (sembol, tarih, fiyat))
+    conn.execute("INSERT INTO tek_seferlik_gocler (ad) VALUES (?)", (anahtar,))
