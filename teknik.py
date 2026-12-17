@@ -264,6 +264,7 @@ def api_kagit_sil(kod):
     _api()
     with _ctx["get_db"]() as conn:
         conn.execute("DELETE FROM ta_kagit WHERE kod=?", (kod.upper(),))
+        conn.execute("DELETE FROM ta_tarama WHERE kod=?", (kod.upper(),))
     return jsonify(ok=True)
 
 
