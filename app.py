@@ -12,6 +12,8 @@ except ImportError:
     anthropic = None
 
 app = Flask(__name__)
+from datetime import timedelta as _td
+app.config["PERMANENT_SESSION_LIFETIME"] = _td(days=90)
 app.json.sort_keys = False  # tojson/jsonify sözlük sırasını korusun (Fon İçerik kart sıralaması buna dayanıyor)
 app.jinja_env.policies["json.dumps_kwargs"] = {"sort_keys": False}  # Jinja'nın |tojson filtresi ayrıca sort_keys=True zorluyor, onu da kapat
 app.secret_key = os.environ.get("SECRET_KEY", secrets.token_hex(32))
@@ -539,7 +541,7 @@ def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         if "user_id" not in session:
-            return redirect(url_for("login"))
+            return redirect(url_for("login", next=request.full_path))
         return f(*args, **kwargs)
     return decorated
 
@@ -1347,8 +1349,12 @@ def login():
         with get_db() as conn:
             user = conn.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
         if user and user["password_hash"] == hash_pw(password):
+            session.permanent = True
             session["user_id"] = user["id"]
             session["username"] = user["username"]
+            nxt = request.args.get("next") or ""
+            if nxt.startswith("/") and not nxt.startswith("//"):
+                return redirect(nxt)
             return redirect(url_for("dashboard"))
         flash("Kullanıcı adı veya şifre hatalı.", "error")
     return render_template("login.html")

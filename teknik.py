@@ -406,7 +406,7 @@ def kur(app, get_db, login_required, hesapla_portfoy):
         if request.endpoint and ".api_" not in request.endpoint:
             if "user_id" not in session:
                 from flask import redirect, url_for
-                return redirect(url_for("login"))
+                return redirect(url_for("login", next=request.full_path))
 
     with get_db() as conn:
         tablolari_kur(conn)
