@@ -650,3 +650,9 @@ input[type="date"] { cursor: pointer; }
 .ta-degisim-satir:last-child { border-bottom: none; }
 .ta-table tr.ta-yeni td { background: rgba(88,166,255,.12); }
 .ta-table tr.ta-yeni td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* WaveTrend yön oku (Tarama durumu) */
+.ta-wt { display:inline-block; min-width:1.6em; margin-right:.45rem; padding:.05rem .35rem; border-radius:6px;
+  font-size:1rem; font-weight:800; text-align:center; line-height:1.3; }
+.ta-wt-up { color:#16a34a; background:rgba(22,163,74,.16); }
+.ta-wt-down { color:#dc2626; background:rgba(220,38,38,.16); }
