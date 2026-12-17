@@ -226,7 +226,8 @@ def tarama():
     with _ctx["get_db"]() as conn:
         rows = conn.execute("SELECT t.*, k.sira, k.ad FROM ta_tarama t LEFT JOIN ta_kagit k ON k.kod=t.kod"
                             " ORDER BY k.sira, t.kod").fetchall()
-    return render_template("teknik/tarama.html", rows=rows)
+    son = max((r["zaman"] for r in rows if r["zaman"]), default=None)
+    return render_template("teknik/tarama.html", rows=rows, son=tr_zaman(son) if son else None)
 
 
 # ---------------- API (Claude yazar) ----------------

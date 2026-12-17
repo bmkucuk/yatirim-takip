@@ -2,7 +2,7 @@
 {% from "teknik/_sinyal.html" import yon %}
 {% block title %}Tarama durumu — Teknik Analiz{% endblock %}
 {% block content %}
-<div class="page-header"><h2>🛰️ Tarama durumu</h2><span class="header-meta">Otomatik taramanın son gördüğü değerler</span></div>
+<div class="page-header"><h2>🛰️ Tarama durumu{% if son %} <span style="font-size:.6em;font-weight:500;opacity:.75">· son tarama: {{ son }}</span>{% endif %}</h2><span class="header-meta">Otomatik taramanın son gördüğü değerler</span></div>
 <div class="card" style="padding:0;overflow-x:auto"><table class="data-table ta-table"><thead><tr>
   <th class="sirala">Kağıt</th><th class="sirala">Fiyat (2s)</th><th class="sirala">2s ST</th><th class="sirala">2s çizgi</th>
   <th class="sirala">4s ST</th><th class="sirala">4s çizgi</th><th class="sirala">Günlük ST</th><th class="sirala">WaveTrend</th>
